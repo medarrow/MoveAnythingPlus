@@ -2,6 +2,12 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.0.5] - 2026-11-27
+
+### Fixed
+- Moving a frame that another addon stretches with two or more anchors (for example `SetAllPoints( UIParent )`) made it shrink to its stored size. `DGossipKeyFrame` went from full screen to 1365 x 768. Such frames now keep the size they are drawn at, and Reset puts back both their anchors and their stored size.
+- Sizes are now measured from a frame's edges, not `GetWidth()` / `GetHeight()`. Those return the stored size even when anchors stretch the frame, so the finder, movers, snapping and the full-screen check saw the wrong size for stretched frames.
+
 ## [2.0.4] - 2026-11-27
 
 ### Fixed

@@ -1,5 +1,5 @@
 --[[
-	MoveAnythingPlus! v2.0.4
+	MoveAnythingPlus! v2.0.5
 	https://github.com/medarrow/MoveAnythingPlus
 
 	Based on MoveAnything! vJ.11000.2 (mod by Jason) and MoveAnything! 1.12 by Skrag.
@@ -11,7 +11,7 @@
 	Written for the 1.12 client (Lua 5.0): no '#', no '%', no select(), no string.match.
 ]]
 
-MOVEANYTHING_VERSION = "2.0.4";
+MOVEANYTHING_VERSION = "2.0.5";
 MOVEANYTHING_TITLE = "MoveAnything|cff33ff99+|r";
 
 ------------------------------------------------
@@ -422,12 +422,23 @@ function MoveAnything_IsValidPoint( point )
 	return point ~= nil and PointFactors[ point ] ~= nil;
 end
 
+-- The size a frame is really drawn at, in its own units. GetWidth() / GetHeight() return the
+-- frame's own stored size, which is wrong for frames stretched by two or more anchors (e.g.
+-- SetAllPoints( UIParent )); the edges are what's actually on screen.
+function MoveAnything_RealSize( f )
+	local w, h = f:GetWidth(), f:GetHeight();
+	local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom();
+	if( l and r and r >= l ) then w = r - l; end
+	if( t and b and t >= b ) then h = t - b; end
+	return w, h, f:GetEffectiveScale();
+end
+
 -- returns left, bottom, width, height of a frame in UIParent units (nil if it has no position)
 function MoveAnything_GetVisualRect( f )
 	if( not f ) then return nil; end
 	local l, b = f:GetLeft(), f:GetBottom();
 	if( not l or not b ) then return nil; end
-	local w, h, es = f:GetWidth(), f:GetHeight(), f:GetEffectiveScale();
+	local w, h, es = MoveAnything_RealSize( f );
 	if( not w or not h or not es ) then return nil; end
 	local s = es / UIParent:GetEffectiveScale();
 	return l * s, b * s, w * s, h * s;
@@ -791,6 +802,14 @@ local function CaptureOriginals( frame )
 				table.insert( frame.MAOrigPoints, { p, r, rp, x, y } );
 			end
 		end
+	end
+	-- A frame stretched by several anchors shrinks to its stored size once it is anchored by a
+	-- single point, so give it the size it is actually drawn at. Reset puts the stored size back.
+	frame.MAOrigWidth, frame.MAOrigHeight = frame:GetWidth(), frame:GetHeight();
+	if( frame.MAOrigPoints and table.getn( frame.MAOrigPoints ) > 1 ) then
+		local w, h = MoveAnything_RealSize( frame );
+		if( w and w > 0 and math.abs( w - ( frame.MAOrigWidth or 0 ) ) > 0.5 ) then frame:SetWidth( w ); end
+		if( h and h > 0 and math.abs( h - ( frame.MAOrigHeight or 0 ) ) > 0.5 ) then frame:SetHeight( h ); end
 	end
 end
 
@@ -1988,6 +2007,8 @@ function MoveAnything_ResetFrameOptions( frameName )
 	end
 
 	frame:ClearAllPoints();
+	if( not width and frame.MAOrigWidth and frame.MAOrigWidth > 0 ) then frame:SetWidth( frame.MAOrigWidth ); end
+	if( not height and frame.MAOrigHeight and frame.MAOrigHeight > 0 ) then frame:SetHeight( frame.MAOrigHeight ); end
 	if( frame.MAOrigPoints and table.getn( frame.MAOrigPoints ) > 0 ) then
 		for i, p in ipairs( frame.MAOrigPoints ) do
 			frame:SetPoint( p[1], p[2] or MAGetParent( frame ), p[3] or p[1], p[4] or 0, p[5] or 0 );
