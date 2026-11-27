@@ -1,6 +1,6 @@
 ## Interface: 11200
 ## Title: MoveAnything|cff33ff99Plus|r
-## Version: 2.0.1
+## Version: 2.0.2
 ## Notes: Move, scale, hide, anchor, reparent and mirror any frame. Frame finder, grid & snapping, pfUI skin.
 ## Author: medarrow (MoveAnythingPlus) - based on MoveAnything! by Skrag, mod by Jason
 ## X-Website: https://github.com/medarrow/MoveAnythingPlus

@@ -2,6 +2,13 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.0.2] - 2026-11-27
+
+### Fixed
+- The frame finder listed pfUI's portrait model (`pfPortraitModelplayer`) wherever the cursor was. 3D model frames often report a size far larger than what they draw (about 1600 x 1600 for pfUI portraits). They are now clipped to their parent's area.
+- Frames covering the whole screen (invisible canvases and overlays from other addons) are moved to the end of the frame stack, so they're never the first pick.
+- A frame chosen with the mouse wheel stayed selected wherever it was still under the cursor. Moving onto something else now starts again from the topmost frame.
+
 ## [2.0.1] - 2026-11-27
 
 ### Fixed

@@ -1,5 +1,5 @@
 --[[
-	MoveAnythingPlus! v2.0.1
+	MoveAnythingPlus! v2.0.2
 	https://github.com/medarrow/MoveAnythingPlus
 
 	Based on MoveAnything! vJ.11000.2 (mod by Jason) and MoveAnything! 1.12 by Skrag.
@@ -11,7 +11,7 @@
 	Written for the 1.12 client (Lua 5.0): no '#', no '%', no select(), no string.match.
 ]]
 
-MOVEANYTHING_VERSION = "2.0.1";
+MOVEANYTHING_VERSION = "2.0.2";
 MOVEANYTHING_TITLE = "MoveAnything|cff33ff99+|r";
 
 ------------------------------------------------

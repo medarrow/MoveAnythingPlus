@@ -125,10 +125,34 @@ local function IsInternal( f )
 	return false;
 end
 
-local function ContainsCursor( f, cx, cy )
+local MODEL_TYPES = { Model = true, PlayerModel = true, DressUpModel = true, TabardModel = true };
+
+-- the rect used for hit testing. 3D model frames often report a size far larger than what
+-- they draw (pfUI portraits report about 1600 x 1600), so they are clipped to their parent.
+local function HitRect( f )
 	local l, b, w, h = MoveAnything_GetVisualRect( f );
+	if( not l ) then return nil; end
+	if( MODEL_TYPES[ f:GetObjectType() ] ) then
+		local pl, pb, pw, ph = MoveAnything_GetVisualRect( f:GetParent() );
+		if( pl ) then
+			local r, t = math.min( l + w, pl + pw ), math.min( b + h, pb + ph );
+			l, b = math.max( l, pl ), math.max( b, pb );
+			w, h = r - l, t - b;
+			if( w <= 0 or h <= 0 ) then return nil; end
+		end
+	end
+	return l, b, w, h;
+end
+
+local function ContainsCursor( f, cx, cy )
+	local l, b, w, h = HitRect( f );
 	if( not l ) then return false; end
 	return cx >= l and cx <= l + w and cy >= b and cy <= b + h, w * h;
+end
+
+-- frames covering (nearly) the whole screen: invisible canvases and overlays of other addons
+local function IsFullscreen( w, h )
+	return w and w >= UIParent:GetWidth() * 0.9 and h >= UIParent:GetHeight() * 0.9;
 end
 
 local function NamedAncestor( f )
@@ -203,9 +227,11 @@ function MoveAnything_FramesUnderCursor()
 				local named = NamedAncestor( f );
 				if( named and not seen[named] and named ~= UIParent and named ~= WorldFrame and not IsInternal( named ) ) then
 					seen[named] = true;
-					local nl, nb, nw, nh = MoveAnything_GetVisualRect( named );
+					local nl, nb, nw, nh = HitRect( named );
+					if( not nl ) then nw, nh = nil, nil; end
 					table.insert( list, {
 						frame = named,
+						big = IsFullscreen( nw, nh ) and 1 or 0,
 						rank = STRATA_RANK[ named:GetFrameStrata() ] or 0,
 						level = named:GetFrameLevel(),
 						area = ( nw and nw * nh ) or area or 0,
@@ -215,6 +241,8 @@ function MoveAnything_FramesUnderCursor()
 		end
 	end
 	table.sort( list, function( a, b )
+		-- full-screen frames go to the end of the stack
+		if( a.big ~= b.big ) then return a.big < b.big; end
 		if( a.rank ~= b.rank ) then return a.rank > b.rank; end
 		if( a.level ~= b.level ) then return a.level > b.level; end
 		return a.area < b.area;
@@ -311,8 +339,12 @@ end
 
 local function Rescan()
 	local keep = picker.candidates[ picker.index ];
+	local oldTop = picker.candidates[1];
 	picker.candidates = MoveAnything_FramesUnderCursor();
 	picker.index = 1;
+	-- a frame picked with the wheel stays selected only while the cursor is over the same thing;
+	-- otherwise a large frame behind everything would stay selected wherever the cursor goes
+	if( picker.candidates[1] ~= oldTop ) then keep = nil; end
 	if( keep ) then
 		for i, f in ipairs( picker.candidates ) do
 			if( f == keep ) then picker.index = i; break; end
