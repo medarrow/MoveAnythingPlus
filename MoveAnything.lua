@@ -1,5 +1,5 @@
 --[[
-	MoveAnythingPlus! v2.0.2
+	MoveAnythingPlus! v2.0.3
 	https://github.com/medarrow/MoveAnythingPlus
 
 	Based on MoveAnything! vJ.11000.2 (mod by Jason) and MoveAnything! 1.12 by Skrag.
@@ -11,7 +11,7 @@
 	Written for the 1.12 client (Lua 5.0): no '#', no '%', no select(), no string.match.
 ]]
 
-MOVEANYTHING_VERSION = "2.0.2";
+MOVEANYTHING_VERSION = "2.0.3";
 MOVEANYTHING_TITLE = "MoveAnything|cff33ff99+|r";
 
 ------------------------------------------------
@@ -292,6 +292,18 @@ local function IsFrameObject( f )
 	return type( f ) == "table" and type( f.GetObjectType ) == "function" and type( f.GetLeft ) == "function";
 end
 MoveAnything_IsFrameObject = IsFrameObject;
+
+-- Size of the screen in UIParent units. UIParent:GetWidth() / GetHeight() can't be trusted: on
+-- 1.12 clients they can keep reporting the size at UI scale 1 (e.g. 1366 x 768) after the UI
+-- scale changes (pfUI does that). The UI is always 768 units tall at an effective scale of 1,
+-- so the height follows from UIParent's effective scale; the aspect ratio is still right.
+function MoveAnything_ScreenSize()
+	local w, h = UIParent:GetWidth(), UIParent:GetHeight();
+	local s = UIParent:GetEffectiveScale();
+	if( not s or s <= 0 or not w or not h or h <= 0 ) then return w, h; end
+	local H = 768 / s;
+	return w / h * H, H;
+end
 
 -- true for MoveAnything+'s own windows, movers and overlays (and anything inside them)
 function MoveAnything_IsOwnFrame( f )
@@ -1104,8 +1116,9 @@ function MoveAnything_Attach( moveFrame, tagFrame )
 		local s = tagFrame:GetEffectiveScale() / UIParent:GetEffectiveScale();
 		w = ( tagFrame:GetWidth() or 100 ) * s;
 		h = ( tagFrame:GetHeight() or 100 ) * s;
-		l = ( UIParent:GetWidth() - w ) / 2;
-		b = ( UIParent:GetHeight() - h ) / 2;
+		local SW, SH = MoveAnything_ScreenSize();
+		l = ( SW - w ) / 2;
+		b = ( SH - h ) / 2;
 	end
 	if( w < 8 ) then w = 8; end
 	if( h < 8 ) then h = 8; end
@@ -1300,7 +1313,7 @@ function MoveAnything_AutoAnchor( name )
 	local l, b, w, h = MoveAnything_GetVisualRect( frame );
 	if( not l ) then return; end
 	local cx, cy = l + w / 2, b + h / 2;
-	local W, H = UIParent:GetWidth(), UIParent:GetHeight();
+	local W, H = MoveAnything_ScreenSize();
 	local v, hz;
 	if( cy > H * 2 / 3 ) then v = "TOP"; elseif( cy < H / 3 ) then v = "BOTTOM"; else v = ""; end
 	if( cx > W * 2 / 3 ) then hz = "RIGHT"; elseif( cx < W / 3 ) then hz = "LEFT"; else hz = ""; end
@@ -1410,7 +1423,7 @@ local MA_InMirror = false;
 --       "V" = top/bottom mirror across the horizontal center line,
 --       "HV" = point mirror through the screen center
 function MoveAnything_MirrorRect( l, b, w, h, pw, ph, axis )
-	local W, H = UIParent:GetWidth(), UIParent:GetHeight();
+	local W, H = MoveAnything_ScreenSize();
 	local nl, nb;
 	if( axis == "V" ) then
 		nl = l + w / 2 - pw / 2;
@@ -1477,7 +1490,7 @@ function MoveAnything_Flip( name, axis )
 	local l, b, w, h = MoveAnything_GetVisualRect( frame );
 	if( not l ) then return; end
 	MoveAnything_PushUndo( name );
-	local W, H = UIParent:GetWidth(), UIParent:GetHeight();
+	local W, H = MoveAnything_ScreenSize();
 	if( axis == "H" or axis == "HV" ) then l = W - l - w; end
 	if( axis == "V" or axis == "HV" ) then b = H - b - h; end
 	MoveAnything_SetVisualPosition( frame, l, b );
@@ -1866,8 +1879,9 @@ function MA_Center( lock )
 	MoveAnything_PushUndo( mover.tagged:GetName() );
 	local l, b = mover:GetLeft(), mover:GetBottom();
 	local w, h = mover:GetWidth(), mover:GetHeight();
-	local cl = ( UIParent:GetWidth() - w ) / 2;
-	local cb = ( UIParent:GetHeight() - h ) / 2;
+	local SW, SH = MoveAnything_ScreenSize();
+	local cl = ( SW - w ) / 2;
+	local cb = ( SH - h ) / 2;
 	if( lock == 0 ) then
 		l, b = cl, cb;
 	elseif( lock == 1 ) then

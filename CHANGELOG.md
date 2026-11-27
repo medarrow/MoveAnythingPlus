@@ -2,6 +2,12 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.0.3] - 2026-11-27
+
+### Fixed
+- **The grid was off-center** when the UI scale isn't 1 (always with pfUI). On 1.12, `UIParent:GetWidth()` / `GetHeight()` can keep reporting the screen size at UI scale 1 (e.g. 1366 x 768 instead of 1920 x 1080), so the center lines landed at about 71% of the way to the real center. The screen size is now worked out from UIParent's effective scale instead.
+- The same wrong size also affected snapping to the screen edges and center, mirrored pairs and *Flip*, *Center*, *Auto anchor*, and where the frame finder's info panel is kept on screen. All of these now use the corrected size.
+
 ## [2.0.2] - 2026-11-27
 
 ### Fixed

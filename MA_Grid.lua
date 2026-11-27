@@ -47,7 +47,7 @@ end
 function MoveAnything_DrawGrid()
 	local size = MoveAnything_Get( "gridSize" ) or 32;
 	if( size < 4 ) then size = 4; end
-	local W, H = UIParent:GetWidth(), UIParent:GetHeight();
+	local W, H = MoveAnything_ScreenSize();
 	local cx, cy = W / 2, H / 2;
 	-- a line that is exactly one physical pixel wide
 	local px = 1 / UIParent:GetEffectiveScale();
@@ -89,7 +89,8 @@ function MoveAnything_UpdateGridVisibility()
 		show = table.getn( MoveAnything_GetActiveMovers() ) > 0;
 	end
 	if( show ) then
-		local key = ( MoveAnything_Get( "gridSize" ) or 32 )..":"..UIParent:GetWidth()..":"..UIParent:GetHeight();
+		local W, H = MoveAnything_ScreenSize();
+		local key = ( MoveAnything_Get( "gridSize" ) or 32 )..":"..W..":"..H;
 		if( grid.drawnFor ~= key ) then MoveAnything_DrawGrid(); end
 		grid:Show();
 	else
@@ -173,7 +174,8 @@ end
 -- snap a rectangle's edges / center to the grid; returns the new left, bottom
 function MoveAnything_SnapToGridRect( l, b, w, h )
 	local size = MoveAnything_Get( "gridSize" ) or 32;
-	local cx, cy = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2;
+	local SW, SH = MoveAnything_ScreenSize();
+	local cx, cy = SW / 2, SH / 2;
 	local bestDX, bestDY = nil, nil;
 	local edgesX = { l, l + w / 2, l + w };
 	local edgesY = { b, b + h / 2, b + h };
@@ -188,7 +190,7 @@ end
 
 -- collect magnet lines: screen edges / center / thirds and the edges of other movers & frames
 local function CollectTargets( mover )
-	local W, H = UIParent:GetWidth(), UIParent:GetHeight();
+	local W, H = MoveAnything_ScreenSize();
 	local xs, ys = {}, {};
 	if( MoveAnything_Get( "snapEdges" ) ) then
 		table.insert( xs, 0 ); table.insert( xs, W / 2 ); table.insert( xs, W );

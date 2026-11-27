@@ -152,7 +152,8 @@ end
 
 -- frames covering (nearly) the whole screen: invisible canvases and overlays of other addons
 local function IsFullscreen( w, h )
-	return w and w >= UIParent:GetWidth() * 0.9 and h >= UIParent:GetHeight() * 0.9;
+	local SW, SH = MoveAnything_ScreenSize();
+	return w and w >= SW * 0.9 and h >= SH * 0.9;
 end
 
 local function NamedAncestor( f )
@@ -329,7 +330,7 @@ local function UpdateInfo()
 
 	-- keep the panel next to the cursor but on screen
 	local cx, cy = MoveAnything_CursorUI();
-	local W, H = UIParent:GetWidth(), UIParent:GetHeight();
+	local W, H = MoveAnything_ScreenSize();
 	local x, y = cx + 24, cy - 24;
 	if( x + info:GetWidth() > W ) then x = cx - 24 - info:GetWidth(); end
 	if( y - info:GetHeight() < 0 ) then y = cy + 24 + info:GetHeight(); end
