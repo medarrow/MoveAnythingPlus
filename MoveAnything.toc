@@ -1,8 +1,13 @@
 ## Interface: 11200
-## Title: MoveAnything!
-## Notes: vJ-11000.2
-## Author: Skrag - Mod by Jason
-## Notes: Updated for patch 1.10 by Scorpia with Xanuri fix for MainMenuBar
-## SavedVariables: MoveAnything_CustomFrames, MoveAnything_CharacterSettings, MoveAnything_UseCharacterSettings
-## OptionalDeps: myAddOns, MCP
+## Title: MoveAnything|cff33ff99Plus|r
+## Version: 2.0.0
+## Notes: Move, scale, hide, anchor, reparent and mirror any frame. Frame finder, grid & snapping, pfUI skin.
+## Author: medarrow (MoveAnythingPlus) - based on MoveAnything! by Skrag, mod by Jason
+## X-Website: https://github.com/medarrow/MoveAnythingPlus
+## SavedVariables: MoveAnything_CustomFrames, MoveAnything_CharacterSettings, MoveAnything_UseCharacterSettings, MoveAnything_Settings
+## OptionalDeps: pfUI, myAddOns, MCP
 MoveAnything.xml
+MA_Grid.lua
+MA_Picker.lua
+MA_Options.lua
+MA_Skin.lua

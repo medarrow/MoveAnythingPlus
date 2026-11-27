@@ -1,0 +1,377 @@
+--[[
+	MoveAnythingPlus - frame finder.
+
+	/move pick (or the key binding / "Pick" buttons) shows every named frame under the cursor,
+	ordered top-most first. Mouse wheel cycles through that stack, Shift-wheel walks up to the
+	parent, left click picks. Pickers can also be started with a callback (used by the inspector
+	to choose anchor targets, new parents and mirror partners).
+]]
+
+local STRATA_RANK = {
+	BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5,
+	FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8,
+};
+
+local picker = CreateFrame( "Button", "MoveAnythingPicker", UIParent );
+picker:SetAllPoints( UIParent );
+picker:SetFrameStrata( "TOOLTIP" );
+picker:EnableMouse( true );
+picker:EnableMouseWheel( true );
+picker:EnableKeyboard( true );
+picker:RegisterForClicks( "LeftButtonUp", "RightButtonUp", "MiddleButtonUp" );
+picker:Hide();
+picker.MAInternal = true;
+picker.candidates = {};
+picker.index = 1;
+picker.parentDepth = 0;
+
+-- outline drawn on top of the frame being pointed at
+local hl = CreateFrame( "Frame", "MoveAnythingHighlight", UIParent );
+hl:SetFrameStrata( "TOOLTIP" );
+hl:EnableMouse( false );
+hl:Hide();
+hl.MAInternal = true;
+hl:SetBackdrop( {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	edgeFile = "Interface\\Buttons\\WHITE8X8",
+	tile = true, tileSize = 16, edgeSize = 2,
+	insets = { left = 0, right = 0, top = 0, bottom = 0 },
+} );
+hl:SetBackdropColor( 0.2, 0.7, 1, 0.25 );
+hl:SetBackdropBorderColor( 0.3, 0.8, 1, 1 );
+hl.label = hl:CreateFontString( nil, "OVERLAY", "GameFontHighlightSmall" );
+hl.label:SetPoint( "BOTTOMLEFT", hl, "TOPLEFT", 0, 2 );
+
+-- info panel that follows the cursor
+local info = CreateFrame( "Frame", "MoveAnythingPickerInfo", UIParent );
+info:SetFrameStrata( "TOOLTIP" );
+info:SetFrameLevel( 100 );
+info:EnableMouse( false );
+info:SetWidth( 300 );
+info:SetHeight( 100 );
+info:Hide();
+info.MAInternal = true;
+info:SetBackdrop( {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = true, tileSize = 16, edgeSize = 12,
+	insets = { left = 3, right = 3, top = 3, bottom = 3 },
+} );
+info:SetBackdropColor( 0, 0, 0, 0.85 );
+info:SetBackdropBorderColor( 0.4, 0.8, 1, 1 );
+info.text = info:CreateFontString( nil, "OVERLAY", "GameFontHighlightSmall" );
+info.text:SetPoint( "TOPLEFT", info, "TOPLEFT", 8, -8 );
+info.text:SetJustifyH( "LEFT" );
+
+MoveAnything_PickerHighlight = hl;
+MoveAnything_PickerInfo = info;
+
+------------------------------------------------
+-- Highlighting helpers (also used by the options list)
+------------------------------------------------
+
+function MoveAnything_HighlightFrame( frame, label, r, g, b )
+	if( not frame or not frame.GetLeft or not frame:GetLeft() ) then hl:Hide(); return; end
+	hl:ClearAllPoints();
+	hl:SetPoint( "TOPLEFT", frame, "TOPLEFT", 0, 0 );
+	hl:SetPoint( "BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0 );
+	hl:SetBackdropColor( r or 0.2, g or 0.7, b or 1, 0.25 );
+	hl:SetBackdropBorderColor( r or 0.3, g or 0.8, b or 1, 1 );
+	hl.label:SetText( label or frame:GetName() or "" );
+	hl:Show();
+end
+
+function MoveAnything_ClearHighlight()
+	hl:Hide();
+	hl.flashUntil = nil;
+end
+
+-- briefly outline a frame so it can be found on screen
+function MoveAnything_FlashFrame( frame, seconds )
+	if( not frame:IsVisible() ) then
+		MoveAnything_Print( ( frame:GetName() or "That frame" ).." is not shown right now." );
+	end
+	MoveAnything_HighlightFrame( frame, frame:GetName(), 1, 0.82, 0 );
+	hl.flashUntil = GetTime() + ( seconds or 3 );
+end
+
+hl:SetScript( "OnUpdate", function()
+	if( this.flashUntil ) then
+		local left = this.flashUntil - GetTime();
+		if( left <= 0 ) then
+			this.flashUntil = nil;
+			this:Hide();
+		else
+			local a = 0.5 + 0.5 * math.abs( math.sin( left * 6 ) );
+			this:SetAlpha( a );
+		end
+	else
+		this:SetAlpha( 1 );
+	end
+end);
+
+------------------------------------------------
+-- Finding frames under the cursor
+------------------------------------------------
+
+local function IsInternal( f )
+	local p = f;
+	local guard = 0;
+	while( p and guard < 30 ) do
+		if( p.MAInternal ) then return true; end
+		p = p:GetParent();
+		guard = guard + 1;
+	end
+	return false;
+end
+
+local function ContainsCursor( f, cx, cy )
+	local l, b, w, h = MoveAnything_GetVisualRect( f );
+	if( not l ) then return false; end
+	return cx >= l and cx <= l + w and cy >= b and cy <= b + h, w * h;
+end
+
+local function NamedAncestor( f )
+	local guard = 0;
+	while( f and not f:GetName() and guard < 30 ) do
+		f = f:GetParent();
+		guard = guard + 1;
+	end
+	return f;
+end
+
+function MoveAnything_FramesUnderCursor()
+	local cx, cy = MoveAnything_CursorUI();
+	local list, seen = {}, {};
+	local nextFrame;
+	if( EnumerateFrames ) then
+		nextFrame = EnumerateFrames;
+	else
+		-- very old clients: walk the named globals instead
+		local all, i = {}, 0;
+		for k, v in pairs( getfenv( 0 ) ) do
+			if( MoveAnything_IsFrameObject( v ) ) then table.insert( all, v ); end
+		end
+		nextFrame = function() i = i + 1; return all[i]; end;
+	end
+	local f = nextFrame();
+	while( f ) do
+		if( f.IsVisible and f:IsVisible() and f ~= picker ) then
+			local inside, area = ContainsCursor( f, cx, cy );
+			if( inside ) then
+				local named = NamedAncestor( f );
+				if( named and not seen[named] and named ~= UIParent and named ~= WorldFrame and not IsInternal( named ) ) then
+					seen[named] = true;
+					local nl, nb, nw, nh = MoveAnything_GetVisualRect( named );
+					table.insert( list, {
+						frame = named,
+						rank = STRATA_RANK[ named:GetFrameStrata() ] or 0,
+						level = named:GetFrameLevel(),
+						area = ( nw and nw * nh ) or area or 0,
+					} );
+				end
+			end
+		end
+		f = nextFrame( f );
+	end
+	table.sort( list, function( a, b )
+		if( a.rank ~= b.rank ) then return a.rank > b.rank; end
+		if( a.level ~= b.level ) then return a.level > b.level; end
+		return a.area < b.area;
+	end );
+	local frames = {};
+	for i, v in ipairs( list ) do
+		table.insert( frames, v.frame );
+	end
+	return frames;
+end
+
+------------------------------------------------
+-- Picker state
+------------------------------------------------
+
+local function Current()
+	local f = picker.candidates[ picker.index ];
+	local d = picker.parentDepth;
+	while( f and d > 0 ) do
+		local p = NamedAncestor( f:GetParent() );
+		if( not p or p == UIParent or p == WorldFrame ) then break; end
+		f = p;
+		d = d - 1;
+	end
+	return f;
+end
+
+local function Describe( f )
+	local name = f:GetName() or "?";
+	local l, b, w, h = MoveAnything_GetVisualRect( f );
+	local parent = f:GetParent();
+	local pname = ( parent and ( parent:GetName() or "(unnamed)" ) ) or "none";
+	local s = "|cffffff00"..name.."|r  |cff888888"..f:GetObjectType().."|r\n";
+	s = s.."Parent: "..pname.."   Strata: "..f:GetFrameStrata().." / "..f:GetFrameLevel().."\n";
+	if( l ) then
+		s = s..string.format( "Size: %d x %d   Pos: %d, %d   Scale: %.2f", MoveAnything_Round( w ), MoveAnything_Round( h ), MoveAnything_Round( l ), MoveAnything_Round( b ), f:GetScale() ).."\n";
+	end
+	if( MoveAnything_IsModified( name ) ) then
+		s = s.."|cff33ff99Already controlled by MoveAnything+|r\n";
+	end
+	return s;
+end
+
+local function UpdateInfo()
+	local f = Current();
+	local n = table.getn( picker.candidates );
+	local txt;
+	if( picker.prompt ) then
+		txt = "|cff33ff99"..picker.prompt.."|r\n";
+	else
+		txt = "|cff33ff99MoveAnything+ frame finder|r\n";
+	end
+	if( f ) then
+		txt = txt..Describe( f );
+		txt = txt.."\n|cffaaaaaaFrame stack ("..picker.index.."/"..n.."):|r\n";
+		local first = picker.index - 3;
+		if( first < 1 ) then first = 1; end
+		local last = first + 6;
+		if( last > n ) then last = n; end
+		for i = first, last do
+			local c = picker.candidates[i];
+			local nm = c:GetName() or "?";
+			if( i == picker.index ) then
+				txt = txt.."|cff33ff99> "..nm.."|r\n";
+			else
+				txt = txt.."   |cffcccccc"..nm.."|r\n";
+			end
+		end
+		if( picker.parentDepth > 0 ) then
+			txt = txt.."|cffff9933(walked up "..picker.parentDepth.." parent level(s))|r\n";
+		end
+		MoveAnything_HighlightFrame( f, f:GetName() );
+	else
+		txt = txt.."|cffaaaaaaNo named frame under the cursor.|r\n";
+		hl:Hide();
+	end
+	txt = txt.."\n|cff99ccffWheel|r cycle   |cff99ccffShift-wheel|r parent / child\n|cff99ccffClick|r pick   |cff99ccffRight-click / Esc|r cancel";
+	if( not picker.callback ) then
+		txt = txt.."\n|cff99ccffCtrl-click|r hide frame   |cff99ccffShift-click|r add to list only";
+	end
+	info.text:SetText( txt );
+	info:SetWidth( math.max( 220, info.text:GetStringWidth() + 18 ) );
+	info:SetHeight( info.text:GetHeight() + 16 );
+
+	-- keep the panel next to the cursor but on screen
+	local cx, cy = MoveAnything_CursorUI();
+	local W, H = UIParent:GetWidth(), UIParent:GetHeight();
+	local x, y = cx + 24, cy - 24;
+	if( x + info:GetWidth() > W ) then x = cx - 24 - info:GetWidth(); end
+	if( y - info:GetHeight() < 0 ) then y = cy + 24 + info:GetHeight(); end
+	info:ClearAllPoints();
+	info:SetPoint( "TOPLEFT", UIParent, "BOTTOMLEFT", x, y );
+end
+
+local function Rescan()
+	local keep = picker.candidates[ picker.index ];
+	picker.candidates = MoveAnything_FramesUnderCursor();
+	picker.index = 1;
+	if( keep ) then
+		for i, f in ipairs( picker.candidates ) do
+			if( f == keep ) then picker.index = i; break; end
+		end
+	end
+	if( picker.candidates[ picker.index ] ~= keep ) then picker.parentDepth = 0; end
+end
+
+picker:SetScript( "OnUpdate", function()
+	this.elapsed = ( this.elapsed or 0 ) + arg1;
+	if( this.elapsed < 0.05 ) then return; end
+	this.elapsed = 0;
+	local cx, cy = MoveAnything_CursorUI();
+	if( not this.lastX or math.abs( cx - this.lastX ) > 1 or math.abs( cy - this.lastY ) > 1 ) then
+		this.lastX, this.lastY = cx, cy;
+		Rescan();
+		UpdateInfo();
+	end
+end);
+
+picker:SetScript( "OnMouseWheel", function()
+	local n = table.getn( this.candidates );
+	if( n == 0 ) then return; end
+	if( IsShiftKeyDown() ) then
+		if( arg1 > 0 ) then
+			this.parentDepth = this.parentDepth + 1;
+			-- don't count steps past the top
+			local before = Current();
+			this.parentDepth = this.parentDepth - 1;
+			if( Current() ~= before ) then this.parentDepth = this.parentDepth + 1; end
+		elseif( this.parentDepth > 0 ) then
+			this.parentDepth = this.parentDepth - 1;
+		end
+	else
+		this.parentDepth = 0;
+		this.index = this.index - arg1;
+		if( this.index > n ) then this.index = 1; elseif( this.index < 1 ) then this.index = n; end
+	end
+	UpdateInfo();
+end);
+
+picker:SetScript( "OnKeyDown", function()
+	if( arg1 == "ESCAPE" ) then
+		MoveAnything_StopPicker();
+	end
+end);
+
+picker:SetScript( "OnClick", function()
+	if( arg1 == "RightButton" ) then
+		MoveAnything_StopPicker();
+		return;
+	end
+	local f = Current();
+	if( not f ) then return; end
+	local name = f:GetName();
+	local callback = this.callback;
+	local shift, ctrl = IsShiftKeyDown(), IsControlKeyDown();
+	MoveAnything_StopPicker();
+	if( callback ) then
+		callback( name, f );
+	elseif( ctrl ) then
+		MoveAnything_AddFrameToMovableList( name );
+		MoveAnything_HideFrame( f );
+		MoveAnything_Print( "Hidden "..name..". Untick 'Hide' in /move to bring it back." );
+		if( MoveAnything_UpdateUI ) then MoveAnything_UpdateUI(); end
+	elseif( shift ) then
+		MoveAnything_AddFrameToMovableList( name );
+		MoveAnything_Print( "Added "..name.." to the frame list." );
+		if( MoveAnything_ShowInList ) then MoveAnything_ShowInList( name ); end
+	else
+		MoveAnything_Move( name );
+	end
+end);
+
+picker:SetScript( "OnHide", function()
+	info:Hide();
+	if( not hl.flashUntil ) then hl:Hide(); end
+end);
+
+-- callback( frameName, frame ) is called instead of moving the picked frame
+function MoveAnything_StartPicker( callback, prompt )
+	picker.callback = callback;
+	picker.prompt = prompt;
+	picker.candidates = {};
+	picker.index = 1;
+	picker.parentDepth = 0;
+	picker.lastX = nil;
+	picker.elapsed = 1;
+	hl.flashUntil = nil;
+	picker:Show();
+	info:Show();
+end
+
+function MoveAnything_StopPicker()
+	picker:Hide();
+	picker.callback = nil;
+	picker.prompt = nil;
+end
+
+function MoveAnything_TogglePicker()
+	if( picker:IsVisible() ) then MoveAnything_StopPicker(); else MoveAnything_StartPicker(); end
+end

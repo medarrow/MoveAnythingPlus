@@ -5,4 +5,19 @@
 	<Binding name="Move frame under cursor">
 		MoveAnything_MoveFrameUnderCursor();
 	</Binding>
+	<Binding name="MOVEANYTHING_PICK">
+		MoveAnything_TogglePicker();
+	</Binding>
+	<Binding name="MOVEANYTHING_OPTIONS">
+		MoveAnything_ToggleOptionsMenu();
+	</Binding>
+	<Binding name="MOVEANYTHING_GRID">
+		MoveAnything_ToggleGrid();
+	</Binding>
+	<Binding name="MOVEANYTHING_UNDO">
+		MoveAnything_Undo();
+	</Binding>
+	<Binding name="MOVEANYTHING_STOPALL">
+		MoveAnything_StopMovingAll();
+	</Binding>
 </Bindings>

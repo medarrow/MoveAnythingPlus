@@ -1,0 +1,71 @@
+# Changelog
+
+All notable changes to MoveAnything+ (MoveAnythingPlus).
+
+## [2.0.0] - 2026-11-26
+
+A major upgrade. Existing layouts, the `MoveAnything` folder name, saved variables and slash commands are all kept.
+
+### Added
+- **Frame finder** (`/move pick`, *Find frame* button, key binding):
+  - outlines the frame under the cursor and shows its details,
+  - mouse wheel cycles the whole frame stack under the cursor; Shift-wheel walks to the parent,
+  - click to move, Ctrl-click to hide, Shift-click to add to the list.
+  - Other tools use it as a picker too (anchor target, new parent, mirror partner).
+- **Search** in the options window. It filters as you type; press Enter to search every global frame in the game.
+- `/move find <text>` and `/move locate <frame>`. Hovering a list row outlines that frame on screen; clicking it flashes the frame.
+- **Grid overlay** centered on the screen, with symmetry axes and thirds:
+  - configurable size (`/move grid <size>` or the size button),
+  - can show automatically while moving.
+- **Live snapping** while dragging, to the grid, the screen edges and center lines, and other moved frames. Alignment guides show the snap; hold Alt to disable it.
+- **To grid** button and grid-step nudging (middle-click a nudge arrow).
+- **Symmetry**:
+  - mirrored frame pairs (H / V / HV) that move together live,
+  - *Flip H / Flip V*,
+  - `/move mirror`, `/move unmirror`, `/move flip`.
+- **Anchor switching**: choose the frame point and target point (9 each) without the frame moving. **Anchor to another frame** so it follows that frame. **Auto anchor** to the nearest screen corner, edge or center.
+- **Reparenting**: pick a new parent or use `UIParent`. The original parent is restored on reset.
+- **Per-frame alpha and frame strata**, saved and restored.
+- **Inspector panel** (replaces the old nudger):
+  - exact X/Y, scale and alpha input,
+  - anchor, relative-to, parent and strata controls,
+  - nudge and center buttons, symmetry tools,
+  - undo / done / reset, and mouse-over info.
+- **Undo**, up to 50 steps (`/move undo`, button, key binding).
+- **Unlock all / Lock all** (`/move unlock`, `/move lock`).
+- Mouse wheel on movers: nudge (Alt = sideways), Ctrl = scale, Shift = alpha.
+- Live coordinates and scale on movers. Tooltips on every control, which can be turned off.
+- **Modified only** list filter and a modified-frame counter. Status tags in the list (moved / hidden / mirror / parent / n/a).
+- **pfUI skin**. It registers as the pfUI skin "MoveAnything" and uses pfUI's own API for every MoveAnything+ widget. Class-colored movers.
+- New key bindings: Frame finder, Toggle options, Toggle grid, Undo, Stop moving all.
+- New slash aliases `/ma` and `/moveanything`. New commands: `anchor`, `autoanchor`, `parent`, `scale`, `alpha`, `strata`, `hide`, `show`, `reset`, `coords`, `tooltips`, `refresh` and `help`.
+- More predefined frames: chat link tooltip, chat edit box, crafting, quest and gossip dialogs, trainer, open mail, dressing room, game menu, GM help, and the inspector itself.
+- `package.ps1` builds a release zip.
+
+### Changed
+- Positions are now stored as real anchors (point, relative point, relative frame and offsets) instead of always bottom-left. Old saved positions are read as before.
+- Dragging is handled by MoveAnything+ itself rather than `StartMoving`, which is what allows live snapping and mirroring.
+- Movers are created on demand, with up to 40 at once (was a fixed 20).
+- The options window and inspector are built in Lua. The window is larger (14 rows), closes with Esc and scrolls with the mouse wheel.
+- **Reset** restores a frame's original anchors, parent, alpha and strata exactly, instead of only an approximate bottom-left position.
+- Positions are applied again 1.5 s after login, for addons that lay out late. This replaces the old OnUpdate scale trick.
+- Chat output is prefixed with *MoveAnything+*. The generic globals `Print` and `table.find` are only defined when no other addon has defined them.
+
+### Fixed
+- Hidden frames could permanently lose their `Show` function when positions were refreshed again (which happens on every `ADDON_LOADED`), so they couldn't be shown until a reload.
+- **Reset All** replaced the profile table, so changes made afterwards were never saved.
+- Copying settings between profiles shared the same tables instead of copying them.
+- Experience bar width/height was saved into the wrong field and never re-applied after a reload.
+- Scale and position math was wrong for frames whose parent has its own scale.
+- Leaked globals `x` and `y`.
+- The resize handle helper used `this` instead of its argument.
+- The ATSW and Aux predefined entries had the frame name and label swapped, so they couldn't be moved.
+- `/unmove` with a bad name threw a Lua error.
+
+### Removed
+- Debug globals `TestPos`, `TestInfo`, `ListFrameOptions`, `ListCustomFrames`, `MADebOpt`, `MADeb` and `FuckMe`.
+- The 20 static `MoveAnything1-20` frames and the `MoveAnythingUpdater` frame.
+- The old readmes moved to `docs/legacy/`.
+
+## [vJ-11000.2] - legacy
+- The last MoveAnything! release by Jason, based on MoveAnything! 1.12 by Skrag. See `docs/legacy/` for its history.
