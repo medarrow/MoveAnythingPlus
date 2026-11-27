@@ -4,7 +4,7 @@ Move, scale, hide, re-anchor, reparent and mirror **any** frame in World of Warc
 
 MoveAnything+ is a major upgrade of the classic *MoveAnything!* (Skrag, mod by Jason, vJ-11000.2). Your existing layout carries over: the addon folder, saved variables and slash commands are unchanged.
 
-![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.0.0-brightgreen)
+![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.0.1-brightgreen)
 
 ---
 

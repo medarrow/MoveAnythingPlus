@@ -2,6 +2,15 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.0.1] - 2026-11-27
+
+### Fixed
+- **Find frame froze the game** (Alt+F4 needed). The frame finder no longer uses `EnumerateFrames`, which can loop forever on some 1.12 clients. It now walks the visible frame tree from the top-level frames, with a hard limit and no frame visited twice.
+- Frame names in the options list were almost unreadable: each row's background was drawn on top of its own text. The text is now on a layer above it.
+- With pfUI, list rows lost the pfUI font every time the list refreshed.
+- MoveAnything+'s own windows were picked up by its own tools: hovering the *Options Window* row outlined the whole options window, and the inspector's *Mouse over* showed list rows such as `MAMove1`. Both now skip MoveAnything+'s own frames.
+- The inspector is a little taller, so the two-line *Mouse over* info no longer touches the bottom edge.
+
 ## [2.0.0] - 2026-11-26
 
 A major upgrade. Existing layouts, the `MoveAnything` folder name, saved variables and slash commands are all kept.

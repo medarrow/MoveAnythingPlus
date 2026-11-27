@@ -29,6 +29,18 @@ local function PfFont( fs, delta )
 	fs:SetFont( pfUI.font_default, size, "OUTLINE" );
 end
 
+-- list rows switch between a normal and a small font; keep pfUI's font when skinned
+function MoveAnything_RowFont( fs, small )
+	if( MoveAnything_Skinned and pfUI and pfUI.font_default ) then
+		fs.MASmall = small;
+		PfFont( fs );
+	elseif( small ) then
+		fs:SetFontObject( GameFontNormalSmall );
+	else
+		fs:SetFontObject( GameFontNormal );
+	end
+end
+
 local function SkinPanel( api, f )
 	if( not f or f.MApfSkinned ) then return; end
 	f.MApfSkinned = true;

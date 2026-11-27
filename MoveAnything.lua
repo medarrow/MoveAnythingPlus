@@ -1,5 +1,5 @@
 --[[
-	MoveAnythingPlus! v2.0.0
+	MoveAnythingPlus! v2.0.1
 	https://github.com/medarrow/MoveAnythingPlus
 
 	Based on MoveAnything! vJ.11000.2 (mod by Jason) and MoveAnything! 1.12 by Skrag.
@@ -11,7 +11,7 @@
 	Written for the 1.12 client (Lua 5.0): no '#', no '%', no select(), no string.match.
 ]]
 
-MOVEANYTHING_VERSION = "2.0.0";
+MOVEANYTHING_VERSION = "2.0.1";
 MOVEANYTHING_TITLE = "MoveAnything|cff33ff99+|r";
 
 ------------------------------------------------
@@ -293,6 +293,21 @@ local function IsFrameObject( f )
 end
 MoveAnything_IsFrameObject = IsFrameObject;
 
+-- true for MoveAnything+'s own windows, movers and overlays (and anything inside them)
+function MoveAnything_IsOwnFrame( f )
+	local guard = 0;
+	while( f and guard < 30 ) do
+		if( f.MAInternal ) then return true; end
+		local name = f.GetName and f:GetName();
+		if( name and ( string.find( name, "^MAMove%d" ) or string.find( name, "^MoveAnything" ) or string.find( name, "^MAOptions" ) ) ) then
+			return true;
+		end
+		f = f.GetParent and f:GetParent();
+		guard = guard + 1;
+	end
+	return false;
+end
+
 function MoveAnything_GetFrame( name )
 	if( type( name ) ~= "string" or name == "" ) then return nil; end
 	local f = getglobal( name );
@@ -400,8 +415,10 @@ function MoveAnything_GetVisualRect( f )
 	if( not f ) then return nil; end
 	local l, b = f:GetLeft(), f:GetBottom();
 	if( not l or not b ) then return nil; end
-	local s = f:GetEffectiveScale() / UIParent:GetEffectiveScale();
-	return l * s, b * s, f:GetWidth() * s, f:GetHeight() * s;
+	local w, h, es = f:GetWidth(), f:GetHeight(), f:GetEffectiveScale();
+	if( not w or not h or not es ) then return nil; end
+	local s = es / UIParent:GetEffectiveScale();
+	return l * s, b * s, w * s, h * s;
 end
 
 -- Offsets (in the frame's own coordinate space, which is what SetPoint expects) that put the
@@ -1908,8 +1925,9 @@ end
 
 function MoveAnything_MoveFrameUnderCursor()
 	local obj = GetMouseFocus();
-	while( obj and not obj:GetName() ) do obj = obj:GetParent(); end
-	if( obj and obj ~= WorldFrame and obj ~= UIParent and not obj.MAInternal ) then
+	local guard = 0;
+	while( obj and not obj:GetName() and guard < 30 ) do obj = obj:GetParent(); guard = guard + 1; end
+	if( obj and obj ~= WorldFrame and obj ~= UIParent and not MoveAnything_IsOwnFrame( obj ) ) then
 		MoveAnything_ToggleMove( obj:GetName() );
 	end
 end

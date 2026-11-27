@@ -140,23 +140,64 @@ local function NamedAncestor( f )
 	return f;
 end
 
+-- Top-level frames (no parent) other than UIParent / WorldFrame. Found once per picker session
+-- by walking the named globals, because EnumerateFrames is unreliable on some 1.12 clients
+-- (it can loop forever and freeze the game).
+local extraRoots;
+local function FindExtraRoots()
+	extraRoots = {};
+	for k, v in pairs( getfenv( 0 ) ) do
+		if( type( v ) == "table" and MoveAnything_IsFrameObject( v ) and v.GetParent and not v:GetParent()
+			and v ~= UIParent and v ~= WorldFrame ) then
+			table.insert( extraRoots, v );
+		end
+	end
+end
+
+local MAX_SCAN = 8000;
+
+-- every visible frame, by walking the frame tree from the roots (children of hidden frames are
+-- skipped, since they can't be visible). Bounded, and never visits a frame twice.
+local function VisibleFrames()
+	local out, visited, stack = {}, {}, {};
+	local count = 0;
+	if( UIParent ) then table.insert( stack, UIParent ); end
+	if( WorldFrame ) then table.insert( stack, WorldFrame ); end
+	if( not extraRoots ) then FindExtraRoots(); end
+	for i, f in ipairs( extraRoots ) do table.insert( stack, f ); end
+	local top = table.getn( stack );
+	while( top > 0 and count < MAX_SCAN ) do
+		local f = stack[top];
+		stack[top] = nil;
+		top = top - 1;
+		if( not visited[f] ) then
+			visited[f] = true;
+			count = count + 1;
+			if( f:IsVisible() ) then
+				table.insert( out, f );
+				if( f.GetChildren ) then
+					local kids = { f:GetChildren() };
+					for i = 1, table.getn( kids ) do
+						local c = kids[i];
+						if( c and not visited[c] ) then
+							top = top + 1;
+							stack[top] = c;
+						end
+					end
+				end
+			end
+		end
+	end
+	return out;
+end
+
 function MoveAnything_FramesUnderCursor()
 	local cx, cy = MoveAnything_CursorUI();
 	local list, seen = {}, {};
-	local nextFrame;
-	if( EnumerateFrames ) then
-		nextFrame = EnumerateFrames;
-	else
-		-- very old clients: walk the named globals instead
-		local all, i = {}, 0;
-		for k, v in pairs( getfenv( 0 ) ) do
-			if( MoveAnything_IsFrameObject( v ) ) then table.insert( all, v ); end
-		end
-		nextFrame = function() i = i + 1; return all[i]; end;
-	end
-	local f = nextFrame();
-	while( f ) do
-		if( f.IsVisible and f:IsVisible() and f ~= picker ) then
+	local all = VisibleFrames();
+	for i = 1, table.getn( all ) do
+		local f = all[i];
+		if( f ~= picker and f ~= UIParent and f ~= WorldFrame ) then
 			local inside, area = ContainsCursor( f, cx, cy );
 			if( inside ) then
 				local named = NamedAncestor( f );
@@ -172,7 +213,6 @@ function MoveAnything_FramesUnderCursor()
 				end
 			end
 		end
-		f = nextFrame( f );
 	end
 	table.sort( list, function( a, b )
 		if( a.rank ~= b.rank ) then return a.rank > b.rank; end
@@ -361,6 +401,7 @@ function MoveAnything_StartPicker( callback, prompt )
 	picker.parentDepth = 0;
 	picker.lastX = nil;
 	picker.elapsed = 1;
+	extraRoots = nil; -- found again on the first scan
 	hl.flashUntil = nil;
 	picker:Show();
 	info:Show();

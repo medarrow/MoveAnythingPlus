@@ -221,7 +221,7 @@ local function Row_OnEnter()
 	local e = Row_Entry( row );
 	if( not e or not e.name ) then return; end
 	local f = MoveAnything_GetFrame( e.name );
-	if( f and f:IsVisible() ) then
+	if( f and f:IsVisible() and not f.MAInternal ) then
 		MoveAnything_HighlightFrame( f, e.name );
 	end
 	if( not MoveAnything_Get( "tooltips" ) ) then return; end
@@ -307,14 +307,22 @@ for i = 1, ROWS do
 	bg:EnableMouse( false );
 	row.bg = bg;
 
-	row.text = row:CreateFontString( "MAMove"..i.."FrameNameText", "ARTWORK", "GameFontNormal" );
+	-- the labels live on their own layer: the backdrop frame above is a child of the row, so it
+	-- would otherwise be drawn on top of text created on the row itself
+	local textLayer = CreateFrame( "Frame", nil, row );
+	textLayer:SetAllPoints( row );
+	textLayer:SetFrameLevel( row:GetFrameLevel() + 3 );
+	textLayer:EnableMouse( false );
+	row.textLayer = textLayer;
+
+	row.text = textLayer:CreateFontString( "MAMove"..i.."FrameNameText", "OVERLAY", "GameFontNormal" );
 	row.text:SetPoint( "LEFT", row, "LEFT", 8, 0 );
 	row.text:SetWidth( 230 );
 	row.text:SetHeight( ROW_HEIGHT );
 	row.text:SetJustifyH( "LEFT" );
 	table.insert( UI.fonts, row.text );
 
-	row.status = row:CreateFontString( nil, "ARTWORK", "GameFontHighlightSmall" );
+	row.status = textLayer:CreateFontString( nil, "OVERLAY", "GameFontHighlightSmall" );
 	row.status:SetPoint( "RIGHT", row, "LEFT", 292, 0 );
 	row.status:SetJustifyH( "RIGHT" );
 	table.insert( UI.fonts, row.status );
@@ -525,7 +533,7 @@ function MoveAnythingOptions_Update()
 				elseif( opt and ( opt.movable or opt.hidden ) ) then color = "|cffffffff";
 				end
 				row.text:SetText( color..( e.helpfulName or e.name ) );
-				row.text:SetFontObject( GameFontNormal );
+				MoveAnything_RowFont( row.text, false );
 				row.bg:Show();
 				row.move:Show();
 
@@ -547,7 +555,7 @@ function MoveAnythingOptions_Update()
 			else
 				-- separator / info line
 				row.text:SetText( e.helpfulName or "" );
-				row.text:SetFontObject( GameFontNormalSmall );
+				MoveAnything_RowFont( row.text, true );
 				row.status:SetText( "" );
 				row.bg:Hide();
 				row.move:Hide();
@@ -619,7 +627,7 @@ end );
 -- Inspector
 ------------------------------------------------
 
-local insp = Panel( "MoveAnythingInspector", 260, 440, "Inspector" );
+local insp = Panel( "MoveAnythingInspector", 260, 466, "Inspector" );
 insp:SetPoint( "LEFT", opts, "RIGHT", 6, 0 );
 insp.header:SetWidth( 200 );
 ResizingNudger = insp; -- old name, some macros used it
@@ -925,7 +933,7 @@ local function MouseOverText()
 	local obj = GetMouseFocus();
 	local text = "Mouse over: ";
 	local guard = 0;
-	if( obj and obj ~= WorldFrame and not obj.MAInternal ) then
+	if( obj and obj ~= WorldFrame and not MoveAnything_IsOwnFrame( obj ) ) then
 		text = text.."|cffffffff"..( obj:GetName() or "(unnamed)" ).."|r";
 		local p = obj:GetParent();
 		local label = "Parent";
