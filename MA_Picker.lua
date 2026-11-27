@@ -150,10 +150,15 @@ local function ContainsCursor( f, cx, cy )
 	return cx >= l and cx <= l + w and cy >= b and cy <= b + h, w * h;
 end
 
--- frames covering (nearly) the whole screen: invisible canvases and overlays of other addons
+-- frames covering (nearly) the whole screen: invisible canvases and overlays of other addons.
+-- Frames sized by UIParent can report the same stale scale-1 size UIParent does (1365 x 768 on a
+-- 1920 x 1080 screen), so they are compared against both sizes.
 local function IsFullscreen( w, h )
+	if( not w or not h ) then return false; end
 	local SW, SH = MoveAnything_ScreenSize();
-	return w and w >= SW * 0.9 and h >= SH * 0.9;
+	local RW, RH = UIParent:GetWidth(), UIParent:GetHeight();
+	if( RW and RH ) then SW, SH = math.min( SW, RW ), math.min( SH, RH ); end
+	return w >= SW * 0.9 and h >= SH * 0.9;
 end
 
 local function NamedAncestor( f )

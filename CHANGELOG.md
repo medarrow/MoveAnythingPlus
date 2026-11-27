@@ -2,6 +2,11 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.0.4] - 2026-11-27
+
+### Fixed
+- Full-screen frames such as `DGossipKeyFrame` could still be first in the frame finder's stack. Frames sized by UIParent report the same stale scale-1 size UIParent does (1365 x 768 on a 1920 x 1080 screen), so they didn't count as full-screen. The check now accepts either size.
+
 ## [2.0.3] - 2026-11-27
 
 ### Fixed
