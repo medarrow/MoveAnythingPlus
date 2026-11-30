@@ -1,5 +1,5 @@
 --[[
-	MoveAnythingPlus! v2.0.5
+	MoveAnythingPlus! v2.0.6
 	https://github.com/medarrow/MoveAnythingPlus
 
 	Based on MoveAnything! vJ.11000.2 (mod by Jason) and MoveAnything! 1.12 by Skrag.
@@ -11,7 +11,7 @@
 	Written for the 1.12 client (Lua 5.0): no '#', no '%', no select(), no string.match.
 ]]
 
-MOVEANYTHING_VERSION = "2.0.5";
+MOVEANYTHING_VERSION = "2.0.6";
 MOVEANYTHING_TITLE = "MoveAnything|cff33ff99+|r";
 
 ------------------------------------------------
@@ -450,8 +450,9 @@ function MoveAnything_ComputeOffsets( frame, point, rel, relPoint, vl, vb )
 	local ui = UIParent:GetEffectiveScale();
 	local fs = frame:GetEffectiveScale();
 	local fx, fy = MoveAnything_PointFactors( point );
-	local px = vl * ui / fs + frame:GetWidth() * fx;
-	local py = vb * ui / fs + frame:GetHeight() * fy;
+	local fw, fh = MoveAnything_RealSize( frame );
+	local px = vl * ui / fs + fw * fx;
+	local py = vb * ui / fs + fh * fy;
 
 	local rl, rb = rel:GetLeft(), rel:GetBottom();
 	if( not rl or not rb ) then
@@ -460,8 +461,10 @@ function MoveAnything_ComputeOffsets( frame, point, rel, relPoint, vl, vb )
 	end
 	local rs = rel:GetEffectiveScale() / fs;
 	local rfx, rfy = MoveAnything_PointFactors( relPoint );
-	local rx = ( rl + rel:GetWidth() * rfx ) * rs;
-	local ry = ( rb + rel:GetHeight() * rfy ) * rs;
+	-- the edges, not GetWidth(): UIParent reports its scale-1 size (1365 x 768) on this client
+	local rw, rh = MoveAnything_RealSize( rel );
+	local rx = ( rl + rw * rfx ) * rs;
+	local ry = ( rb + rh * rfy ) * rs;
 	return Round( px - rx, 2 ), Round( py - ry, 2 );
 end
 
@@ -698,7 +701,9 @@ function MoveAnything_PreventExternalVisibility( frame )
 	if( not frame ) then return; end
 	-- already blocked: don't overwrite the saved originals with our own stubs
 	if( not frame.HiddenShow ) then
-		frame.MAWantsToBeVisible = frame:IsVisible();
+		-- IsShown, not IsVisible: a frame inside a closed window is shown but not visible, and
+		-- must still come back when it is unhidden
+		frame.MAWantsToBeVisible = frame:IsShown();
 		frame:Hide();
 		frame.HiddenShow = frame.Show;
 		frame.HiddenHide = frame.Hide;
@@ -1387,6 +1392,7 @@ function MoveAnything_SetFrameScale( name, s )
 	opt.scale = Round( s, 3 );
 	MoveAnything_ApplyScale( frame, opt );
 	local mover = MoveAnything_FindMAFrame( name );
+	-- stored size: right after SetScale the edges may not be laid out again yet
 	local nw = frame:GetWidth() * frame:GetEffectiveScale() / UIParent:GetEffectiveScale();
 	local nh = frame:GetHeight() * frame:GetEffectiveScale() / UIParent:GetEffectiveScale();
 	if( l ) then

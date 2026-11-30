@@ -2,6 +2,15 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.0.6] - 2026-11-30
+
+### Fixed
+- **Frames jumped when their mover was turned off** if they were anchored by any point other than BOTTOMLEFT (for example `DistanceDisplayFrame`, centered with a TOP anchor). The offsets were worked out with `UIParent:GetWidth()` / `GetHeight()`, which on 1.12 report the scale-1 size (1365 x 768 on a 1920 x 1080 screen), so the position saved for TOP, CENTER, RIGHT, ... anchors was wrong. They are now measured from the frames' actual edges. Re-center or re-place frames that moved because of this.
+- A frame hidden while its window was closed (its parent hidden) never came back when it was unhidden.
+
+### Added
+- `tests/TestHarness_MoveAnything.lua`: 26 in-game tests for the TestHarness addon (not part of the package).
+
 ## [2.0.5] - 2026-11-27
 
 ### Fixed

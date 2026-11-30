@@ -4,7 +4,7 @@ Move, scale, hide, re-anchor, reparent and mirror **any** frame in World of Warc
 
 MoveAnything+ is a major upgrade of the classic *MoveAnything!* (Skrag, mod by Jason, vJ-11000.2). Your existing layout carries over: the addon folder, saved variables and slash commands are unchanged.
 
-![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.0.5-brightgreen)
+![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.0.6-brightgreen)
 
 ---
 
@@ -160,6 +160,10 @@ To ship frames in the predefined list, add them to `MAPredefinedFrames.lua`.
 ```
 
 This creates `dist/MoveAnythingPlus-v<version>.zip`, containing a `MoveAnything/` folder ready to extract into `Interface/AddOns`. The version is read from `MoveAnything.toc`.
+
+## In-game tests
+
+`tests/TestHarness_MoveAnything.lua` is a suite for the TestHarness addon (26 tests: every anchor point, scaled parents, anchoring to other frames, reparenting, scaling, mirroring, undo, reset, hiding, stretched frames, snapping). Copy it into `!TestHarness/Tests/` and list it in `!TestHarness.toc`. It only uses frames it creates. It's off by default: set `MATEST_ENABLED = true` (or `MATEST_ONLY = "part of a test name"`) in game, then `/th run MoveAnything`.
 
 ## Credits
 
