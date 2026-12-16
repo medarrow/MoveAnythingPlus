@@ -2,6 +2,14 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.1.0] - 2026-12-16
+
+### Changed
+- The buttons you clicked through values with are now dropdowns: grid size, anchor point, relative point, frame strata and mirror axis. The mouse wheel over a dropdown still steps through the values without opening it.
+- **Anchor point** and **Relative point** open a 3x3 grid laid out like the points on a frame (TL T TR / L C R / BL B BR), with the current point highlighted.
+- Frame strata has an *Original* entry, replacing Shift-click.
+- The menu closes when you click outside it, press Esc, or close the window it belongs to. It's styled by the pfUI skin too.
+
 ## [2.0.6] - 2026-11-30
 
 ### Fixed

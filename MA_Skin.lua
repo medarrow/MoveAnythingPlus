@@ -128,6 +128,21 @@ function MoveAnything_ApplyPfUISkin()
 		PfFont( fs );
 	end
 
+	-- dropdown menu
+	local menu = MoveAnything_Menu;
+	if( menu ) then
+		menu:SetBackdrop( nil );
+		api.CreateBackdrop( menu, nil, true );
+		if( api.CreateBackdropShadow ) then api.CreateBackdropShadow( menu ); end
+		-- nearly opaque: the menu sits on top of other controls, which must not show through
+		local br, bg, bb = menu:GetBackdropColor();
+		menu:SetBackdropColor( br or 0, bg or 0, bb or 0, 0.97 );
+		if( menu.backdrop and menu.backdrop.SetBackdropColor ) then
+			local r2, g2, b2 = menu.backdrop:GetBackdropColor();
+			menu.backdrop:SetBackdropColor( r2 or 0, g2 or 0, b2 or 0, 0.97 );
+		end
+	end
+
 	-- frame finder
 	local hl = MoveAnything_PickerHighlight;
 	if( hl ) then

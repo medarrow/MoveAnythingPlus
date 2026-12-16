@@ -172,6 +172,214 @@ local function CycleValue( list, cur, dir )
 end
 
 ------------------------------------------------
+-- Dropdown menus
+--
+-- One shared popup, opened under the dropdown button that was clicked. It shows either a
+-- list of choices or a 3x3 grid of anchor points. Clicking outside it or pressing Esc
+-- closes it. Everything is created up front so the pfUI skin can style it.
+------------------------------------------------
+
+local MENU_ITEMS = 14;
+local MENU_ITEM_HEIGHT = 16;
+
+-- the 3x3 grid, laid out like the points on a frame
+MoveAnything_PointGrid = {
+	{ "TOPLEFT", "TL" }, { "TOP", "T" }, { "TOPRIGHT", "TR" },
+	{ "LEFT", "L" }, { "CENTER", "C" }, { "RIGHT", "R" },
+	{ "BOTTOMLEFT", "BL" }, { "BOTTOM", "B" }, { "BOTTOMRIGHT", "BR" },
+};
+
+-- clicking anywhere outside the menu closes it
+local menuCatcher = CreateFrame( "Button", "MoveAnythingMenuCatcher", UIParent );
+menuCatcher:SetAllPoints( UIParent );
+menuCatcher:SetFrameStrata( "FULLSCREEN_DIALOG" );
+menuCatcher:SetFrameLevel( 1 );
+menuCatcher:EnableMouse( true );
+menuCatcher:EnableMouseWheel( true );
+menuCatcher:EnableKeyboard( true );
+menuCatcher:RegisterForClicks( "LeftButtonUp", "RightButtonUp", "MiddleButtonUp" );
+menuCatcher:Hide();
+menuCatcher.MAInternal = true;
+
+local menu = CreateFrame( "Frame", "MoveAnythingMenu", UIParent );
+menu:SetFrameStrata( "FULLSCREEN_DIALOG" );
+menu:SetFrameLevel( 20 );
+menu:EnableMouse( true );
+if( menu.SetClampedToScreen ) then menu:SetClampedToScreen( true ); end
+menu:SetBackdrop( {
+	bgFile = "Interface\\Buttons\\WHITE8X8",
+	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = true, tileSize = 16, edgeSize = 12,
+	insets = { left = 3, right = 3, top = 3, bottom = 3 },
+} );
+menu:SetBackdropColor( 0.05, 0.05, 0.05, 0.97 );
+menu:SetBackdropBorderColor( 0.6, 0.6, 0.6, 1 );
+menu:Hide();
+menu.MAInternal = true;
+menu.items = {};
+menu.cells = {};
+MoveAnything_Menu = menu;
+
+function MoveAnything_CloseMenu()
+	menu:Hide();
+	menuCatcher:Hide();
+	menu.owner = nil;
+	menu.onPick = nil;
+end
+
+menuCatcher:SetScript( "OnClick", function() MoveAnything_CloseMenu(); end );
+menuCatcher:SetScript( "OnMouseWheel", function() MoveAnything_CloseMenu(); end );
+menuCatcher:SetScript( "OnKeyDown", function()
+	if( arg1 == "ESCAPE" ) then MoveAnything_CloseMenu(); end
+end );
+
+local function MenuPick( value )
+	local onPick = menu.onPick;
+	MoveAnything_CloseMenu();
+	PlaySound( "igMainMenuOptionCheckBoxOn" );
+	if( onPick ) then onPick( value ); end
+end
+
+for i = 1, MENU_ITEMS do
+	local it = CreateFrame( "Button", "MoveAnythingMenuItem"..i, menu );
+	it:SetHeight( MENU_ITEM_HEIGHT );
+	it:SetPoint( "TOPLEFT", menu, "TOPLEFT", 6, -6 - ( i - 1 ) * MENU_ITEM_HEIGHT );
+	it:SetPoint( "RIGHT", menu, "RIGHT", -6, 0 );
+	local hl = it:CreateTexture( nil, "HIGHLIGHT" );
+	hl:SetTexture( "Interface\\QuestFrame\\UI-QuestTitleHighlight" );
+	hl:SetBlendMode( "ADD" );
+	hl:SetAllPoints( it );
+	it.check = it:CreateTexture( nil, "ARTWORK" );
+	it.check:SetTexture( "Interface\\Buttons\\UI-CheckBox-Check" );
+	it.check:SetWidth( 14 );
+	it.check:SetHeight( 14 );
+	it.check:SetPoint( "LEFT", it, "LEFT", 0, 0 );
+	it.text = Label( it, "", "GameFontHighlightSmall" );
+	it.text:SetPoint( "LEFT", it, "LEFT", 16, 0 );
+	it.text:SetJustifyH( "LEFT" );
+	it:SetScript( "OnClick", function() MenuPick( this.value ); end );
+	menu.items[i] = it;
+end
+
+local CELL_W, CELL_H = 34, 22;
+for i, p in ipairs( MoveAnything_PointGrid ) do
+	local col = math.mod( i - 1, 3 );
+	local row = math.floor( ( i - 1 ) / 3 );
+	local c = Button( menu, p[2], CELL_W, CELL_H, function() MenuPick( this.value ); end, p[1] );
+	c:SetPoint( "TOPLEFT", menu, "TOPLEFT", 8 + col * ( CELL_W + 2 ), -8 - row * ( CELL_H + 2 ) );
+	c.value = p[1];
+	c.label = getglobal( c:GetName().."Text" );
+	menu.cells[i] = c;
+end
+
+local function ShowMenuAt( owner, w, h )
+	menu:SetWidth( w );
+	menu:SetHeight( h );
+	menu:ClearAllPoints();
+	menu:SetPoint( "TOPLEFT", owner, "BOTTOMLEFT", 0, -2 );
+	menu.owner = owner;
+	menuCatcher:Show();
+	menu:Show();
+end
+
+-- items: list of { value, text }; current: the value to tick
+function MoveAnything_OpenListMenu( owner, items, current, onPick )
+	if( menu:IsVisible() and menu.owner == owner ) then MoveAnything_CloseMenu(); return; end
+	MoveAnything_CloseMenu();
+	for i, c in ipairs( menu.cells ) do c:Hide(); end
+	local n = table.getn( items );
+	if( n > MENU_ITEMS ) then n = MENU_ITEMS; end
+	local w = owner:GetWidth();
+	for i = 1, MENU_ITEMS do
+		local it = menu.items[i];
+		local item = items[i];
+		if( i <= n ) then
+			it.value = item[1];
+			it.text:SetText( item[2] or tostring( item[1] ) );
+			if( item[1] == current ) then it.check:Show(); else it.check:Hide(); end
+			local tw = it.text:GetStringWidth() + 30;
+			if( tw > w ) then w = tw; end
+			it:Show();
+		else
+			it:Hide();
+		end
+	end
+	menu.onPick = onPick;
+	ShowMenuAt( owner, w, n * MENU_ITEM_HEIGHT + 12 );
+end
+
+function MoveAnything_OpenPointMenu( owner, current, onPick )
+	if( menu:IsVisible() and menu.owner == owner ) then MoveAnything_CloseMenu(); return; end
+	MoveAnything_CloseMenu();
+	for i, it in ipairs( menu.items ) do it:Hide(); end
+	for i, c in ipairs( menu.cells ) do
+		if( c.value == current ) then
+			c:LockHighlight();
+			if( c.label ) then c.label:SetTextColor( 0.2, 1, 0.6 ); end
+		else
+			c:UnlockHighlight();
+			if( c.label ) then c.label:SetTextColor( 1, 0.82, 0 ); end
+		end
+		c:Show();
+	end
+	menu.onPick = onPick;
+	ShowMenuAt( owner, 3 * CELL_W + 2 * 2 + 16, 3 * CELL_H + 2 * 2 + 16 );
+end
+
+-- A button that shows the current value and opens a menu when clicked. The mouse wheel
+-- steps through the choices without opening it.
+--   spec.values()   list of { value, text }      (list menus)
+--   spec.points     true for the 3x3 point grid
+--   spec.current()  the current value, or nil when there is nothing to change
+--   spec.onPick( value )
+local function Dropdown( parent, w, spec, tipTitle, tipText )
+	local b;
+	b = Button( parent, "", w, 20, function()
+		local cur = spec.current();
+		if( cur == nil ) then
+			MoveAnything_Error( "Start moving a frame first." );
+			return;
+		end
+		if( spec.points ) then
+			MoveAnything_OpenPointMenu( b, cur, spec.onPick );
+		else
+			MoveAnything_OpenListMenu( b, spec.values(), cur, spec.onPick );
+		end
+	end, tipTitle, tipText );
+	-- on its own child frame, so a skin that strips the button's textures keeps it
+	local holder = CreateFrame( "Frame", nil, b );
+	holder:SetAllPoints( b );
+	holder:SetFrameLevel( b:GetFrameLevel() + 2 );
+	local arrow = holder:CreateTexture( nil, "OVERLAY" );
+	arrow:SetTexture( "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up" );
+	arrow:SetWidth( 16 );
+	arrow:SetHeight( 16 );
+	arrow:SetPoint( "RIGHT", b, "RIGHT", -2, 0 );
+	b.arrow = arrow;
+	-- keep the text clear of the arrow
+	local text = getglobal( b:GetName().."Text" );
+	if( text ) then
+		text:ClearAllPoints();
+		text:SetPoint( "LEFT", b, "LEFT", 4, 0 );
+		text:SetPoint( "RIGHT", b, "RIGHT", -16, 0 );
+	end
+	b:EnableMouseWheel( true );
+	b:SetScript( "OnMouseWheel", function()
+		local cur = spec.current();
+		if( cur == nil ) then return; end
+		local list = {};
+		if( spec.points ) then
+			list = MoveAnything_Points;
+		else
+			for i, v in ipairs( spec.values() ) do table.insert( list, v[1] ); end
+		end
+		MoveAnything_CloseMenu();
+		spec.onPick( CycleValue( list, cur, arg1 > 0 and -1 or 1 ) );
+	end );
+	return b;
+end
+
+------------------------------------------------
 -- Options window
 ------------------------------------------------
 
@@ -401,9 +609,20 @@ local cGrid = Check( opts, "Grid", function( checked )
 	MoveAnything_UpdateGridVisibility();
 end, "Show grid", "Show a grid centered on the screen. Red lines are the symmetry axes." );
 cGrid:SetPoint( "BOTTOMLEFT", opts, "BOTTOMLEFT", 18, 44 );
-local bGridSize = Button( opts, "32", 36, 18, function( button )
-	MoveAnything_CycleGridSize( button == "RightButton" and -1 or 1 );
-end, "Grid size", "Left-click: bigger   Right-click: smaller\n(/move grid <size> for any value)" );
+local bGridSize = Dropdown( opts, 52, {
+	values = function()
+		local t = {};
+		for i, v in ipairs( MoveAnything_GridSizes ) do table.insert( t, { v, v.." px" } ); end
+		return t;
+	end,
+	current = function() return MoveAnything_Get( "gridSize" ) or 32; end,
+	onPick = function( v )
+		MoveAnything_Set( "gridSize", v );
+		MoveAnything_UpdateGridVisibility();
+		MoveAnything_UpdateUI();
+	end,
+}, "Grid size", "Click to choose the grid size. Mouse wheel: step through sizes.\n(/move grid <size> for any value)" );
+bGridSize:SetHeight( 18 );
 bGridSize:SetPoint( "LEFT", cGrid, "RIGHT", 34, 0 );
 local cGridMoving = Check( opts, "while moving", function( checked )
 	MoveAnything_Set( "gridWhileMoving", checked );
@@ -618,6 +837,7 @@ opts:SetScript( "OnShow", function()
 	MoveAnythingOptions_Update();
 end );
 opts:SetScript( "OnHide", function()
+	MoveAnything_CloseMenu();
 	this:StopMovingOrSizing();
 	MoveAnythingOptions_OnHide();
 	if( MoveAnything_ClearHighlight ) then MoveAnything_ClearHighlight(); end
@@ -706,17 +926,33 @@ insp.alpha:SetPoint( "TOPLEFT", insp, "TOPLEFT", 156, r );
 -- anchor points
 r = NextRow();
 LabelAt( "Point", 18, r );
-insp.point = Button( insp, "BOTTOMLEFT", 92, 20, WithCurrent( function( name, button )
-	local opt = MoveAnything_GetOptions( name );
-	local dir = ( button == "RightButton" ) and -1 or 1;
-	MoveAnything_SetAnchor( name, CycleValue( MoveAnything_Points, opt.point or "BOTTOMLEFT", dir ) );
-end ), "Anchor point", "Which point of the frame is pinned. The frame stays where it is; only the anchor changes, so the frame grows/shrinks from this point.\nLeft-click: next   Right-click: previous" );
+local function CurOpt()
+	local name = CurName();
+	return name, name and MoveAnything_GetOptions( name );
+end
+insp.point = Dropdown( insp, 92, {
+	points = true,
+	current = function()
+		local name, opt = CurOpt();
+		return opt and ( opt.point or "BOTTOMLEFT" );
+	end,
+	onPick = function( v )
+		local name = CurName();
+		if( name ) then MoveAnything_SetAnchor( name, v ); end
+	end,
+}, "Anchor point", "Which point of the frame is pinned. The frame stays where it is; only the anchor changes, so the frame grows/shrinks from this point.\nClick: pick from a grid   Mouse wheel: step through points" );
 insp.point:SetPoint( "TOPLEFT", insp, "TOPLEFT", 52, r );
-insp.relPoint = Button( insp, "BOTTOMLEFT", 92, 20, WithCurrent( function( name, button )
-	local opt = MoveAnything_GetOptions( name );
-	local dir = ( button == "RightButton" ) and -1 or 1;
-	MoveAnything_SetAnchor( name, nil, CycleValue( MoveAnything_Points, opt.relPoint or opt.point or "BOTTOMLEFT", dir ) );
-end ), "Relative point", "The point on the anchor target the frame is pinned to.\nLeft-click: next   Right-click: previous" );
+insp.relPoint = Dropdown( insp, 92, {
+	points = true,
+	current = function()
+		local name, opt = CurOpt();
+		return opt and ( opt.relPoint or opt.point or "BOTTOMLEFT" );
+	end,
+	onPick = function( v )
+		local name = CurName();
+		if( name ) then MoveAnything_SetAnchor( name, nil, v ); end
+	end,
+}, "Relative point", "The point on the anchor target the frame is pinned to.\nClick: pick from a grid   Mouse wheel: step through points" );
 insp.relPoint:SetPoint( "LEFT", insp.point, "RIGHT", 18, 0 );
 insp.arrow = Label( insp, "->", "GameFontNormalSmall" );
 insp.arrow:SetPoint( "LEFT", insp.point, "RIGHT", 3, 0 );
@@ -768,13 +1004,26 @@ insp.parentClear:SetPoint( "LEFT", insp.parentPick, "RIGHT", 2, 0 );
 -- strata + auto anchor
 r = NextRow( 26 );
 LabelAt( "Strata", 18, r );
-insp.strata = Button( insp, "MEDIUM", 110, 20, WithCurrent( function( name, button )
-	if( IsShiftKeyDown() ) then MoveAnything_SetFrameStrata( name, nil ); return; end
-	local opt = MoveAnything_GetOptions( name );
-	local f = MoveAnything_GetFrame( name );
-	local dir = ( button == "RightButton" ) and -1 or 1;
-	MoveAnything_SetFrameStrata( name, CycleValue( MoveAnything_Stratas, opt.strata or f:GetFrameStrata(), dir ) );
-end ), "Frame strata", "Draw the frame above / below others.\nLeft-click: higher   Right-click: lower   Shift-click: original" );
+insp.strata = Dropdown( insp, 120, {
+	values = function()
+		local t = { { "ORIGINAL", "Original" } };
+		for i, v in ipairs( MoveAnything_Stratas ) do table.insert( t, { v, v } ); end
+		return t;
+	end,
+	current = function()
+		local name, opt = CurOpt();
+		if( not opt ) then return nil; end
+		if( opt.strata ) then return opt.strata; end
+		local f = MoveAnything_GetFrame( name );
+		return f and f:GetFrameStrata();
+	end,
+	onPick = function( v )
+		local name = CurName();
+		if( not name ) then return; end
+		if( v == "ORIGINAL" ) then v = nil; end
+		MoveAnything_SetFrameStrata( name, v );
+	end,
+}, "Frame strata", "Draw the frame above / below others. Pick \"Original\" to undo.\nMouse wheel: step through stratas" );
 insp.strata:SetPoint( "TOPLEFT", insp, "TOPLEFT", 52, r );
 insp.auto = Button( insp, "Auto", 58, 20, WithCurrent( function( name )
 	local p = MoveAnything_AutoAnchor( name );
@@ -825,15 +1074,21 @@ insp.mirrorLink = Button( insp, "Link pair...", 86, 20, WithCurrent( function( n
 	end, "Pick the frame to mirror to "..name );
 end ), "Symmetry pair", "Pick a second frame that will always sit at the mirrored position of this one (e.g. Player and Target frames). Moving either moves both." );
 insp.mirrorLink:SetPoint( "TOPLEFT", insp, "TOPLEFT", 18, r );
-insp.mirrorAxis = Button( insp, "Axis: H", 64, 20, function( button )
-	MoveAnything_MirrorAxis = CycleValue( { "H", "V", "HV" }, MoveAnything_MirrorAxis, button == "RightButton" and -1 or 1 );
-	local name = CurName();
-	local opt = name and MoveAnything_FindFrameOptions( name );
-	if( opt and opt.mirror ) then
-		MoveAnything_LinkMirror( name, opt.mirror, MoveAnything_MirrorAxis );
-	end
-	MoveAnything_Inspector_Refresh();
-end, "Mirror axis", "H: left / right   V: top / bottom   HV: through the screen center" );
+insp.mirrorAxis = Dropdown( insp, 70, {
+	values = function()
+		return { { "H", "H: left / right" }, { "V", "V: top / bottom" }, { "HV", "HV: through the center" } };
+	end,
+	current = function() return MoveAnything_MirrorAxis; end,
+	onPick = function( v )
+		MoveAnything_MirrorAxis = v;
+		local name = CurName();
+		local opt = name and MoveAnything_FindFrameOptions( name );
+		if( opt and opt.mirror ) then
+			MoveAnything_LinkMirror( name, opt.mirror, MoveAnything_MirrorAxis );
+		end
+		MoveAnything_Inspector_Refresh();
+	end,
+}, "Mirror axis", "H: left / right   V: top / bottom   HV: through the screen center\nMouse wheel: step through axes" );
 insp.mirrorAxis:SetPoint( "LEFT", insp.mirrorLink, "RIGHT", 4, 0 );
 insp.mirrorUnlink = Button( insp, "Unlink", 64, 20, WithCurrent( function( name ) MoveAnything_UnlinkMirror( name ); end ),
 	"Unlink", "Stop mirroring this frame." );
@@ -957,6 +1212,7 @@ insp:SetScript( "OnShow", function()
 	MoveAnything_Inspector_Refresh();
 end );
 insp:SetScript( "OnHide", function()
+	MoveAnything_CloseMenu();
 	this:StopMovingOrSizing();
 end );
 

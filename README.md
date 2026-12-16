@@ -4,7 +4,7 @@ Move, scale, hide, re-anchor, reparent and mirror **any** frame in World of Warc
 
 MoveAnything+ is a major upgrade of the classic *MoveAnything!* (Skrag, mod by Jason, vJ-11000.2). Your existing layout carries over: the addon folder, saved variables and slash commands are unchanged.
 
-![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.0.6-brightgreen)
+![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.1.0-brightgreen)
 
 ---
 
@@ -45,7 +45,7 @@ MoveAnything+ is a major upgrade of the classic *MoveAnything!* (Skrag, mod by J
 ### More quality-of-life
 - **Inspector panel**:
   - exact X/Y offsets, scale and alpha (type a value and press Enter),
-  - anchor points, anchor target, parent and frame strata,
+  - anchor points (picked from a 3x3 grid: TL T TR / L C R / BL B BR), anchor target, parent and frame strata (dropdowns; the mouse wheel steps through the choices),
   - nudge arrows (1 / 10 / 50 / 250 px),
   - symmetry tools, undo, done and reset.
   - It also shows what's under the mouse.
