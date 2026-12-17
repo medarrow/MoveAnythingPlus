@@ -11,7 +11,7 @@ if (-not $version) { throw 'No ## Version in MoveAnything.toc' }
 $files = @(
   'MoveAnything.toc', 'MoveAnything.xml', 'MoveAnything.lua', 'MAPredefinedFrames.lua',
   'MA_Grid.lua', 'MA_Picker.lua', 'MA_Options.lua', 'MA_Skin.lua', 'Bindings.xml',
-  'README.md', 'CHANGELOG.md'
+  'README.md', 'CHANGELOG.md', 'Textures/PointArrows.tga'
 )
 
 $dist = Join-Path $root 'dist'

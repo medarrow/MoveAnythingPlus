@@ -261,14 +261,32 @@ for i = 1, MENU_ITEMS do
 	menu.items[i] = it;
 end
 
-local CELL_W, CELL_H = 34, 22;
+-- Textures\PointArrows.tga: a 4 x 4 atlas of 64 px cells; the first nine are the points in
+-- MoveAnything_PointGrid order (built by tools\make_point_arrows.py). White, so they can be tinted.
+local ARROWS = "Interface\\AddOns\\MoveAnything\\Textures\\PointArrows";
+function MoveAnything_SetPointIcon( tex, index )
+	local col = math.mod( index - 1, 4 );
+	local row = math.floor( ( index - 1 ) / 4 );
+	tex:SetTexture( ARROWS );
+	tex:SetTexCoord( col / 4, ( col + 1 ) / 4, row / 4, ( row + 1 ) / 4 );
+end
+
+local CELL_W, CELL_H, ICON = 30, 26, 20;
 for i, p in ipairs( MoveAnything_PointGrid ) do
 	local col = math.mod( i - 1, 3 );
 	local row = math.floor( ( i - 1 ) / 3 );
-	local c = Button( menu, p[2], CELL_W, CELL_H, function() MenuPick( this.value ); end, p[1] );
+	local c = Button( menu, "", CELL_W, CELL_H, function() MenuPick( this.value ); end, p[1] );
 	c:SetPoint( "TOPLEFT", menu, "TOPLEFT", 8 + col * ( CELL_W + 2 ), -8 - row * ( CELL_H + 2 ) );
 	c.value = p[1];
-	c.label = getglobal( c:GetName().."Text" );
+	-- on its own child frame, so a skin that strips the button's textures keeps it
+	local holder = CreateFrame( "Frame", nil, c );
+	holder:SetAllPoints( c );
+	holder:SetFrameLevel( c:GetFrameLevel() + 2 );
+	c.icon = holder:CreateTexture( nil, "OVERLAY" );
+	c.icon:SetWidth( ICON );
+	c.icon:SetHeight( ICON );
+	c.icon:SetPoint( "CENTER", c, "CENTER", 0, 0 );
+	MoveAnything_SetPointIcon( c.icon, i );
 	menu.cells[i] = c;
 end
 
@@ -315,10 +333,10 @@ function MoveAnything_OpenPointMenu( owner, current, onPick )
 	for i, c in ipairs( menu.cells ) do
 		if( c.value == current ) then
 			c:LockHighlight();
-			if( c.label ) then c.label:SetTextColor( 0.2, 1, 0.6 ); end
+			c.icon:SetVertexColor( 0.2, 1, 0.6 );
 		else
 			c:UnlockHighlight();
-			if( c.label ) then c.label:SetTextColor( 1, 0.82, 0 ); end
+			c.icon:SetVertexColor( 1, 0.82, 0 );
 		end
 		c:Show();
 	end

@@ -2,6 +2,12 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.1.1] - 2026-12-16
+
+### Changed
+- The anchor point grid shows arrows instead of the letters TL, T, TR... Eight arrows point to the corners and edges, with a ring for the center. The current point is green, the others gold.
+- The icons come from one texture atlas, `Textures/PointArrows.tga`, built by `tools/make_point_arrows.py`.
+
 ## [2.1.0] - 2026-12-16
 
 ### Changed
