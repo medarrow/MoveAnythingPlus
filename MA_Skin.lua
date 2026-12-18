@@ -13,6 +13,18 @@ local function Api()
 	return pfUI and pfUI.api;
 end
 
+-- pfQuest (without pfUI) provides a partial pfUI.api flagged api.emulated. It has CreateBackdrop
+-- and SkinButton but not SkinCloseButton, so require every function the skin calls unguarded.
+local REQUIRED_API = { "CreateBackdrop", "SkinButton", "SkinCheckbox", "SkinCloseButton" };
+
+local function SkinnableApi( api )
+	if( not api or api.emulated ) then return false; end
+	for i, name in ipairs( REQUIRED_API ) do
+		if( type( api[name] ) ~= "function" ) then return false; end
+	end
+	return true;
+end
+
 local function ClassColor()
 	local _, class = UnitClass( "player" );
 	local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class];
@@ -62,7 +74,7 @@ end
 function MoveAnything_SkinMover( m )
 	if( not MoveAnything_Skinned or not m or m.MApfSkinned ) then return; end
 	local api = Api();
-	if( not api ) then return; end
+	if( not SkinnableApi( api ) ) then return; end
 	m.MApfSkinned = true;
 	local r, g, b = ClassColor();
 	local bd = getglobal( m:GetName().."Backdrop" );
@@ -88,7 +100,7 @@ end
 function MoveAnything_ApplyPfUISkin()
 	if( MoveAnything_Skinned ) then return; end
 	local api = Api();
-	if( not api or not api.CreateBackdrop or not api.SkinButton ) then return; end
+	if( not SkinnableApi( api ) ) then return; end
 	MoveAnything_Skinned = true;
 	local UI = MoveAnything_UI;
 	local r, g, b = ClassColor();
@@ -205,7 +217,7 @@ Register();
 -- fallback for setups where pfUI loaded after us or skipped the registration
 function MoveAnything_OnEnterWorld()
 	Register();
-	if( not MoveAnything_Skinned and pfUI and pfUI.api and pfUI_config and not SkinDisabledInPfUI() ) then
+	if( not MoveAnything_Skinned and SkinnableApi( Api() ) and pfUI_config and not SkinDisabledInPfUI() ) then
 		if( not pfUI.skin or not pfUI.skin["MoveAnything"] or not pfUI.bootup ) then
 			MoveAnything_ApplyPfUISkin();
 		end
