@@ -469,6 +469,14 @@ local function Row_OnEnter()
 			if( opt.mirror ) then GameTooltip:AddDoubleLine( "Mirrored with", opt.mirror, 1, 0.82, 0, 1, 1, 1 ); end
 		end
 		if( not f:IsVisible() ) then GameTooltip:AddLine( "Currently not shown.", 0.6, 0.6, 0.6 ); end
+		local owner = MoveAnything_PartOwner( f );
+		if( owner ) then GameTooltip:AddLine( "Only a part of "..owner:GetName()..".", 1, 0.6, 0.2 ); end
+		for i, part in ipairs( MoveAnything_HiddenParts() ) do
+			if( part.owner == e.name ) then
+				GameTooltip:AddLine( "Hidden part: "..part.name, 1, 0.35, 0.35 );
+				GameTooltip:AddLine( "/move parts show "..e.name.." brings it back", 0.6, 0.8, 1 );
+			end
+		end
 	end
 	GameTooltip:AddLine( " " );
 	GameTooltip:AddLine( "Click: locate / select   Right-click: move", 0.6, 0.8, 1 );
@@ -573,6 +581,7 @@ for i = 1, ROWS do
 		MoveAnything_AddFrameToMovableList( e.name, e.helpfulName );
 		if( checked ) then
 			MoveAnything_HideFrame( f );
+			MoveAnything_NotePart( e.name, "hide" );
 		else
 			MoveAnything_ShowFrame( f );
 		end
@@ -605,7 +614,7 @@ end );
 
 -- bottom: tools
 local bPick = Button( opts, "Find frame", 96, 22, function() MoveAnything_StartPicker(); end,
-	"Frame finder", "Point at anything on screen. Mouse wheel cycles through the stack of frames under the cursor, Shift-wheel walks to the parent. Click to start moving it." );
+	"Frame finder", "Point at anything on screen. Mouse wheel cycles through the stack of frames under the cursor, Shift-wheel walks to the parent. Click to start moving it.\nBlizzard frames are picked whole; hold Alt to pick a single part (border, bars)." );
 bPick:SetPoint( "BOTTOMLEFT", opts, "BOTTOMLEFT", 20, 72 );
 local bUnlock = Button( opts, "Unlock all", 86, 22, function() MoveAnything_UnlockAll(); end,
 	"Unlock all", "Show movers for every frame you have moved, so you can rearrange your whole layout at once." );
@@ -753,6 +762,8 @@ function MoveAnythingOptions_Update()
 	local count = table.getn( view );
 	FauxScrollFrame_Update( MAScrollFrame, count, ROWS, ROW_HEIGHT );
 	local offset = FauxScrollFrame_GetOffset( MAScrollFrame );
+	local partHidden = {};
+	for i, part in ipairs( MoveAnything_HiddenParts() ) do partHidden[ part.owner ] = true; end
 
 	for i = 1, ROWS do
 		local row = UI.rows[i];
@@ -779,6 +790,7 @@ function MoveAnythingOptions_Update()
 				else
 					if( opt and opt.mirror ) then tags = tags.."|cffff9933mirror|r "; end
 					if( opt and opt.parent ) then tags = tags.."|cff99ccffparent|r "; end
+					if( partHidden[ e.name ] ) then tags = tags.."|cffff5555part hidden|r "; end
 					if( opt and opt.hidden ) then tags = tags.."|cffff5555hidden|r";
 					elseif( opt and opt.movable ) then tags = tags.."|cff33ff99moved|r"; end
 				end

@@ -4,7 +4,7 @@ Move, scale, hide, re-anchor, reparent and mirror **any** frame in World of Warc
 
 MoveAnything+ is a major upgrade of the classic *MoveAnything!* (Skrag, mod by Jason, vJ-11000.2). Your existing layout carries over: the addon folder, saved variables and slash commands are unchanged.
 
-![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.1.1-brightgreen)
+![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.1.2-brightgreen)
 
 ---
 
@@ -14,6 +14,7 @@ MoveAnything+ is a major upgrade of the classic *MoveAnything!* (Skrag, mod by J
 - **`/move pick`** (or the *Find frame* button / key binding) puts the UI into pick mode. Every named frame under the cursor is outlined, and a panel next to the cursor shows its name, type, parent, strata, size and position.
 - **Mouse wheel** cycles through the whole *frame stack* under the cursor, top-most first, so you can reach frames hidden behind others.
 - **Shift + wheel** walks up to the frame's parent, and back down again.
+- **Blizzard frames are picked whole**, with their border, texts and bars. Hold **Alt** to pick a single part instead.
 - **Click** to start moving it. **Ctrl-click** hides it. **Shift-click** only adds it to the list. **Right-click / Esc** cancels.
 - **Search box** in the options window. It filters the list as you type. Press **Enter** to search *every* frame in the game, including other addons' frames that aren't in the list yet.
 - Hovering a list row **outlines that frame on screen**. Clicking the row flashes it so you can find it. Frames that aren't loaded yet are greyed out.
@@ -121,6 +122,8 @@ Open the options with **`/move`** (also `/ma`), with the **MoveAnything+** butto
 /move mirror <frameA> <frameB> [h|v|hv]   /move unmirror <frame>
 /move flip <frame> [h|v|hv]
 /move hide|show|reset <frame>
+/move parts                   list hidden parts (border, bars...) of Blizzard frames
+/move parts show [frame]      bring them back
 /move coords | tooltips       toggle mover coordinates / help tooltips
 /move help                    list all commands
 /unmove <frame>   /movelist   /movecopy <profile>   /movedelete <profile>

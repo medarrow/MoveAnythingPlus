@@ -1,5 +1,5 @@
 --[[
-	MoveAnythingPlus! v2.1.1
+	MoveAnythingPlus! v2.1.2
 	https://github.com/medarrow/MoveAnythingPlus
 
 	Based on MoveAnything! vJ.11000.2 (mod by Jason) and MoveAnything! 1.12 by Skrag.
@@ -11,7 +11,7 @@
 	Written for the 1.12 client (Lua 5.0): no '#', no '%', no select(), no string.match.
 ]]
 
-MOVEANYTHING_VERSION = "2.1.1";
+MOVEANYTHING_VERSION = "2.1.2";
 MOVEANYTHING_TITLE = "MoveAnything|cff33ff99+|r";
 
 ------------------------------------------------
@@ -887,6 +887,128 @@ end
 function MoveAnything_IsModified( frameName )
 	local opt = MoveAnything_FindFrameOptions( frameName );
 	return opt ~= nil and ( opt.movable or opt.hidden ) and true or false;
+end
+
+------------------------------------------------
+-- Parts of Blizzard frames
+--   The border, texts and bars of many stock frames are separate child frames, for example
+--   TargetFrameTextureFrame, which covers all of TargetFrame. Picking one by accident tears the
+--   frame apart, so the frame finder resolves such parts to the frame they belong to.
+------------------------------------------------
+
+-- only plain frames and bars can be parts; buttons, models and scroll frames are frames of their own
+local PART_TYPES = { Frame = true, StatusBar = true };
+
+local stockFrames;
+local function IsStockFrame( name )
+	if( not stockFrames ) then
+		stockFrames = { TargetofTargetFrame = true };
+		for i, e in ipairs( MoveAnything_DefaultFrameList ) do
+			if( e[1] ~= "Separator" ) then stockFrames[ e[1] ] = true; end
+		end
+	end
+	return stockFrames[ name ];
+end
+
+-- frames people place separately: everything in the default list, buttons, cast bars, buffs, debuffs
+local function StandsAlone( frame, name )
+	return IsStockFrame( name ) or not PART_TYPES[ frame:GetObjectType() ]
+		or string.find( name, "Cast[ing]*Bar$" ) or string.find( name, "[Bb]uff%d+$" );
+end
+
+-- The frame that 'frame' is only a part of, or nil if it is a frame of its own. Only looks inside
+-- the Blizzard frames of the default list, and a part's name must start like its owner's
+-- (TargetFrame -> "Target..."), so frames that other addons attach stay separate.
+function MoveAnything_PartOwner( frame )
+	local name = frame and frame:GetName();
+	if( not name or StandsAlone( frame, name ) ) then return nil; end
+	local owner;
+	local p = frame.MAOrigParent or frame:GetParent();
+	local guard = 0;
+	while( p and guard < 30 ) do
+		local pname = p:GetName();
+		if( pname ) then
+			if( not owner and StandsAlone( p, pname ) ) then
+				local prefix = string.gsub( pname, "Frame$", "" );
+				if( string.sub( name, 1, string.len( prefix ) ) ~= prefix ) then return nil; end
+				owner = p;
+			end
+			if( IsStockFrame( pname ) ) then return owner; end
+		end
+		p = p:GetParent();
+		guard = guard + 1;
+	end
+	return nil;
+end
+
+-- every part of a Blizzard frame that is hidden in the current profile: { { name =, owner = }, ... }
+function MoveAnything_HiddenParts()
+	local list = {};
+	for name, opt in pairs( MoveAnything_FrameOptions or {} ) do
+		if( type( opt ) == "table" and opt.hidden ) then
+			local owner = MoveAnything_PartOwner( MoveAnything_GetFrame( name ) );
+			if( owner ) then table.insert( list, { name = name, owner = owner:GetName() } ); end
+		end
+	end
+	table.sort( list, function( a, b ) return a.name < b.name; end );
+	return list;
+end
+
+-- tell the user that the frame they just hid / moved by name is only a part of another one
+function MoveAnything_NotePart( name, verb )
+	local owner = MoveAnything_PartOwner( MoveAnything_GetFrame( name ) );
+	if( not owner ) then return; end
+	local text = "|cffffff00"..name.."|r is only a part of |cffffff00"..owner:GetName().."|r.";
+	if( verb == "hide" ) then
+		text = text.." |cffffff00/move show "..name.."|r brings it back.";
+		local opt = MoveAnything_FindFrameOptions( name );
+		if( opt ) then opt.partNoted = true; end
+	else
+		text = text.." |cffffff00/move "..owner:GetName().."|r moves the whole frame.";
+	end
+	MA_Print( text );
+end
+
+-- after login: mention hidden parts once each. They may be hidden on purpose, so nothing is changed.
+function MoveAnything_AnnounceHiddenParts()
+	local names;
+	for i, part in ipairs( MoveAnything_HiddenParts() ) do
+		local opt = MoveAnything_FindFrameOptions( part.name );
+		if( not opt.partNoted ) then
+			opt.partNoted = true;
+			names = ( names and names..", " or "" )..part.name;
+		end
+	end
+	if( names ) then
+		MA_Print( "Your layout hides part of a Blizzard frame: |cffffff00"..names.."|r. If you didn't mean to, type |cffffff00/move parts show|r to bring it back." );
+	end
+end
+
+-- /move parts [show [frame]]
+local function PartsCommand( action, which )
+	local parts = MoveAnything_HiddenParts();
+	if( action and string.lower( action ) == "show" ) then
+		local count = 0;
+		for i, part in ipairs( parts ) do
+			if( not which or which == part.name or which == part.owner ) then
+				MoveAnything_ShowFrame( MoveAnything_GetFrame( part.name ) );
+				MA_Print( "Brought back "..part.name.."." );
+				count = count + 1;
+			end
+		end
+		if( count == 0 ) then MA_Print( "No hidden parts to bring back." ); end
+		if( MoveAnything_UpdateUI ) then MoveAnything_UpdateUI(); end
+		return;
+	end
+	if( table.getn( parts ) == 0 ) then
+		MA_Print( "No parts of Blizzard frames are hidden." );
+		return;
+	end
+	MA_Print( "Hidden parts of Blizzard frames:" );
+	for i, part in ipairs( parts ) do
+		DEFAULT_CHAT_FRAME:AddMessage( "  "..part.name.." |cff888888(part of "..part.owner..")|r" );
+	end
+	DEFAULT_CHAT_FRAME:AddMessage( "  |cffffff00/move parts show|r brings them all back, |cffffff00/move parts show <frame>|r just one." );
 end
 
 ------------------------------------------------
@@ -1966,6 +2088,7 @@ function MoveAnything_MoveFrameUnderCursor()
 	local obj = GetMouseFocus();
 	local guard = 0;
 	while( obj and not obj:GetName() and guard < 30 ) do obj = obj:GetParent(); guard = guard + 1; end
+	if( obj and not IsAltKeyDown() ) then obj = MoveAnything_PartOwner( obj ) or obj; end
 	if( obj and obj ~= WorldFrame and obj ~= UIParent and not MoveAnything_IsOwnFrame( obj ) ) then
 		MoveAnything_ToggleMove( obj:GetName() );
 	end
@@ -2462,6 +2585,7 @@ MA_EventFrame:SetScript( "OnEvent", function()
 		MoveAnything_RefreshPositions();
 		-- some addons lay out their frames a moment after login: apply once more
 		MoveAnything_After( 1.5, MoveAnything_RefreshPositions );
+		MoveAnything_After( 3, MoveAnything_AnnounceHiddenParts );
 		if( MoveAnything_OnEnterWorld ) then MoveAnything_OnEnterWorld(); end
 	end
 end);
@@ -2509,6 +2633,7 @@ MoveAnything_Help = {
 	"|cffffff00/move mirror <frameA> <frameB> [h|v|hv]|r - keep B mirrored to A, |cffffff00/move unmirror <frame>|r",
 	"|cffffff00/move flip <frame> [h|v|hv]|r - flip a frame's position across the screen center",
 	"|cffffff00/move hide|show|reset <frame>|r, |cffffff00/move locate <frame>|r",
+	"|cffffff00/move parts|r - list hidden parts of Blizzard frames, |cffffff00/move parts show [frame]|r - bring them back",
 	"|cffffff00/move coords|r, |cffffff00/move tooltips|r - toggle mover coordinates / tooltips",
 	"|cffffff00/unmove <frame>|r, |cffffff00/movelist|r, |cffffff00/movecopy <profile>|r, |cffffff00/movedelete <profile>|r",
 	"Use |cffffff00cur|r as the frame name to target the frame you are currently moving.",
@@ -2613,11 +2738,13 @@ function MoveAnything_SlashCommand( msg )
 		local f = MoveAnything_GetFrame( TargetName( args[2] ) );
 		if( not f ) then Error( "Unknown frame." ); return; end
 		MoveAnything_AddFrameToMovableList( f:GetName() );
-		if( cmd == "hide" ) then MoveAnything_HideFrame( f ); else MoveAnything_ShowFrame( f ); end
+		if( cmd == "hide" ) then MoveAnything_HideFrame( f ); MoveAnything_NotePart( f:GetName(), "hide" ); else MoveAnything_ShowFrame( f ); end
 		if( MoveAnything_UpdateUI ) then MoveAnything_UpdateUI(); end
 	elseif( cmd == "reset" ) then
 		local name = TargetName( args[2] );
 		if( name ) then MoveAnything_ResetFrameOptions( name ); MA_Print( "Reset "..name.."." ); end
+	elseif( cmd == "parts" ) then
+		PartsCommand( args[2], args[3] );
 	elseif( cmd == "locate" ) then
 		local f = MoveAnything_GetFrame( args[2] );
 		if( f and MoveAnything_FlashFrame ) then MoveAnything_FlashFrame( f ); else Error( "Unknown frame." ); end
@@ -2631,6 +2758,7 @@ function MoveAnything_SlashCommand( msg )
 		MoveAnything_RefreshPositions();
 	else
 		MoveAnything_ToggleMove( args[1] );
+		if( MoveAnything_FindMAFrame( args[1] ) ) then MoveAnything_NotePart( args[1], "move" ); end
 	end
 end
 

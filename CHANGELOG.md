@@ -2,6 +2,20 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.1.2] - 2026-12-27
+
+### Changed
+- **Blizzard frames are picked whole.** The border, texts and bars of many stock frames are separate child frames (for example `TargetFrameTextureFrame`, which covers the whole target frame), so the frame finder could hide or move just the artwork. These parts now count as the frame they belong to, so moving, scaling, fading and hiding apply to all of it. This covers the player, target, target of target, pet and party frames and the other stock frames in the list.
+- Buffs, debuffs, buttons, cast bars and everything in the frame list are still picked separately. **Hold Alt** in the frame finder (or with the *Move frame under cursor* key) to pick a single part.
+
+### Added
+- `/move parts` lists hidden parts of Blizzard frames, and `/move parts show [frame]` brings them back. The frame list marks their owner with *part hidden*.
+- If your layout already hides such a part, a chat message says so once after login. Nothing is changed, in case you hid it on purpose.
+- Hiding or moving a part by name still works, and now tells you which frame it belongs to.
+
+### Fixed
+- The invisible Info Panel, Tooltip and Framerate placeholders came before the real frames in the frame finder. They are now at the end of the stack, like full-screen frames.
+
 ## [2.1.1] - 2026-12-16
 
 ### Changed
