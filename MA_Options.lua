@@ -471,10 +471,10 @@ local function Row_OnEnter()
 		if( not f:IsVisible() ) then GameTooltip:AddLine( "Currently not shown.", 0.6, 0.6, 0.6 ); end
 		local owner = MoveAnything_PartOwner( f );
 		if( owner ) then GameTooltip:AddLine( "Only a part of "..owner:GetName()..".", 1, 0.6, 0.2 ); end
-		for i, part in ipairs( MoveAnything_HiddenParts() ) do
+		for i, part in ipairs( MoveAnything_ChangedParts() ) do
 			if( part.owner == e.name ) then
-				GameTooltip:AddLine( "Hidden part: "..part.name, 1, 0.35, 0.35 );
-				GameTooltip:AddLine( "/move parts show "..e.name.." brings it back", 0.6, 0.8, 1 );
+				GameTooltip:AddLine( ( part.hidden and "Hidden part: " or "Moved part: " )..part.name, 1, 0.35, 0.35 );
+				GameTooltip:AddLine( "/move parts reset "..e.name.." puts it back", 0.6, 0.8, 1 );
 			end
 		end
 	end
@@ -762,8 +762,11 @@ function MoveAnythingOptions_Update()
 	local count = table.getn( view );
 	FauxScrollFrame_Update( MAScrollFrame, count, ROWS, ROW_HEIGHT );
 	local offset = FauxScrollFrame_GetOffset( MAScrollFrame );
-	local partHidden = {};
-	for i, part in ipairs( MoveAnything_HiddenParts() ) do partHidden[ part.owner ] = true; end
+	local partTag = {};
+	for i, part in ipairs( MoveAnything_ChangedParts() ) do
+		if( part.hidden ) then partTag[ part.owner ] = "part hidden";
+		elseif( not partTag[ part.owner ] ) then partTag[ part.owner ] = "part moved"; end
+	end
 
 	for i = 1, ROWS do
 		local row = UI.rows[i];
@@ -790,7 +793,7 @@ function MoveAnythingOptions_Update()
 				else
 					if( opt and opt.mirror ) then tags = tags.."|cffff9933mirror|r "; end
 					if( opt and opt.parent ) then tags = tags.."|cff99ccffparent|r "; end
-					if( partHidden[ e.name ] ) then tags = tags.."|cffff5555part hidden|r "; end
+					if( partTag[ e.name ] ) then tags = tags.."|cffff5555"..partTag[ e.name ].."|r "; end
 					if( opt and opt.hidden ) then tags = tags.."|cffff5555hidden|r";
 					elseif( opt and opt.movable ) then tags = tags.."|cff33ff99moved|r"; end
 				end

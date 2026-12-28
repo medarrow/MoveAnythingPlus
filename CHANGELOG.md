@@ -2,6 +2,14 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [2.1.3] - 2026-12-27
+
+### Fixed
+- **The target frame could lose its border, name and level** when a layout had a saved position for its artwork (`TargetFrameTextureFrame`), for example from picking it by accident. When the layout was applied, the artwork could end up with a size of 0, and everything in it disappeared. The same could happen to any frame that is stretched over another one. Such frames now always get a real size.
+
+### Changed
+- `/move parts` also lists parts that were **moved**, not only hidden ones, and `/move parts reset [frame]` puts them back. The frame list and the one-time login message cover moved parts too.
+
 ## [2.1.2] - 2026-12-27
 
 ### Changed

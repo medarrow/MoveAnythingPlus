@@ -4,7 +4,7 @@ Move, scale, hide, re-anchor, reparent and mirror **any** frame in World of Warc
 
 MoveAnything+ is a major upgrade of the classic *MoveAnything!* (Skrag, mod by Jason, vJ-11000.2). Your existing layout carries over: the addon folder, saved variables and slash commands are unchanged.
 
-![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.1.2-brightgreen)
+![Interface](https://img.shields.io/badge/interface-11200-blue) ![Version](https://img.shields.io/badge/version-2.1.3-brightgreen)
 
 ---
 
@@ -122,8 +122,8 @@ Open the options with **`/move`** (also `/ma`), with the **MoveAnything+** butto
 /move mirror <frameA> <frameB> [h|v|hv]   /move unmirror <frame>
 /move flip <frame> [h|v|hv]
 /move hide|show|reset <frame>
-/move parts                   list hidden parts (border, bars...) of Blizzard frames
-/move parts show [frame]      bring them back
+/move parts                   list hidden or moved parts (border, bars...) of Blizzard frames
+/move parts reset [frame]     put them back (show: only unhide)
 /move coords | tooltips       toggle mover coordinates / help tooltips
 /move help                    list all commands
 /unmove <frame>   /movelist   /movecopy <profile>   /movedelete <profile>
