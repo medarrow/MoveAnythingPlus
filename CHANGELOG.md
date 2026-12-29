@@ -2,6 +2,10 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
+## [Unreleased]
+
+### Fixed
+- **Error on login when pfQuest is enabled without pfUI** (`MA_Skin.lua: attempt to call field 'SkinCloseButton' (a nil value)`). pfQuest provides a partial `pfUI.api` marked `emulated`, which passed the old check. The skin is now skipped for emulated APIs and for any API missing a function it needs, before any frame is changed.
 ## [2.1.3] - 2026-12-27
 
 ### Fixed
