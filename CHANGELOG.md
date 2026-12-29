@@ -6,6 +6,27 @@ All notable changes to MoveAnything+ (MoveAnythingPlus).
 
 ### Fixed
 - **Error on login when pfQuest is enabled without pfUI** (`MA_Skin.lua: attempt to call field 'SkinCloseButton' (a nil value)`). pfQuest provides a partial `pfUI.api` marked `emulated`, which passed the old check. The skin is now skipped for emulated APIs and for any API missing a function it needs, before any frame is changed.
+## [2.1.3] - 2026-12-27
+
+### Fixed
+- **The target frame could lose its border, name and level** when a layout had a saved position for its artwork (`TargetFrameTextureFrame`), for example from picking it by accident. When the layout was applied, the artwork could end up with a size of 0, and everything in it disappeared. The same could happen to any frame that is stretched over another one. Such frames now always get a real size.
+
+### Changed
+- `/move parts` also lists parts that were **moved**, not only hidden ones, and `/move parts reset [frame]` puts them back. The frame list and the one-time login message cover moved parts too.
+
+## [2.1.2] - 2026-12-27
+
+### Changed
+- **Blizzard frames are picked whole.** The border, texts and bars of many stock frames are separate child frames (for example `TargetFrameTextureFrame`, which covers the whole target frame), so the frame finder could hide or move just the artwork. These parts now count as the frame they belong to, so moving, scaling, fading and hiding apply to all of it. This covers the player, target, target of target, pet and party frames and the other stock frames in the list.
+- Buffs, debuffs, buttons, cast bars and everything in the frame list are still picked separately. **Hold Alt** in the frame finder (or with the *Move frame under cursor* key) to pick a single part.
+
+### Added
+- `/move parts` lists hidden parts of Blizzard frames, and `/move parts show [frame]` brings them back. The frame list marks their owner with *part hidden*.
+- If your layout already hides such a part, a chat message says so once after login. Nothing is changed, in case you hid it on purpose.
+- Hiding or moving a part by name still works, and now tells you which frame it belongs to.
+
+### Fixed
+- The invisible Info Panel, Tooltip and Framerate placeholders came before the real frames in the frame finder. They are now at the end of the stack, like full-screen frames.
 
 ## [2.1.1] - 2026-12-16
 

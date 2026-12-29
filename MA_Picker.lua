@@ -5,6 +5,9 @@
 	ordered top-most first. Mouse wheel cycles through that stack, Shift-wheel walks up to the
 	parent, left click picks. Pickers can also be started with a callback (used by the inspector
 	to choose anchor targets, new parents and mirror partners).
+
+	Parts of Blizzard frames (border, texts, bars) count as the frame they belong to; holding Alt
+	lists them separately.
 ]]
 
 local STRATA_RANK = {
@@ -161,6 +164,10 @@ local function IsFullscreen( w, h )
 	return w >= SW * 0.9 and h >= SH * 0.9;
 end
 
+-- our own invisible stand-ins for "where windows / the tooltip go". They are always shown and cover
+-- the left of the screen, so they'd hide the real frames behind them
+local PLACEHOLDERS = { UIPanelMover1 = true, UIPanelMover2 = true, TooltipMover = true, FramerateMover = true };
+
 local function NamedAncestor( f )
 	local guard = 0;
 	while( f and not f:GetName() and guard < 30 ) do
@@ -221,7 +228,8 @@ local function VisibleFrames()
 	return out;
 end
 
-function MoveAnything_FramesUnderCursor()
+-- parts: true lists the parts of Blizzard frames separately instead of as their owner
+function MoveAnything_FramesUnderCursor( parts )
 	local cx, cy = MoveAnything_CursorUI();
 	local list, seen = {}, {};
 	local all = VisibleFrames();
@@ -231,13 +239,14 @@ function MoveAnything_FramesUnderCursor()
 			local inside, area = ContainsCursor( f, cx, cy );
 			if( inside ) then
 				local named = NamedAncestor( f );
+				if( named and not parts ) then named = MoveAnything_PartOwner( named ) or named; end
 				if( named and not seen[named] and named ~= UIParent and named ~= WorldFrame and not IsInternal( named ) ) then
 					seen[named] = true;
 					local nl, nb, nw, nh = HitRect( named );
 					if( not nl ) then nw, nh = nil, nil; end
 					table.insert( list, {
 						frame = named,
-						big = IsFullscreen( nw, nh ) and 1 or 0,
+						big = ( IsFullscreen( nw, nh ) or PLACEHOLDERS[ named:GetName() ] ) and 1 or 0,
 						rank = STRATA_RANK[ named:GetFrameStrata() ] or 0,
 						level = named:GetFrameLevel(),
 						area = ( nw and nw * nh ) or area or 0,
@@ -247,7 +256,7 @@ function MoveAnything_FramesUnderCursor()
 		end
 	end
 	table.sort( list, function( a, b )
-		-- full-screen frames go to the end of the stack
+		-- full-screen frames and placeholders go to the end of the stack
 		if( a.big ~= b.big ) then return a.big < b.big; end
 		if( a.rank ~= b.rank ) then return a.rank > b.rank; end
 		if( a.level ~= b.level ) then return a.level > b.level; end
@@ -289,6 +298,10 @@ local function Describe( f )
 	if( MoveAnything_IsModified( name ) ) then
 		s = s.."|cff33ff99Already controlled by MoveAnything+|r\n";
 	end
+	local owner = MoveAnything_PartOwner( f );
+	if( owner ) then
+		s = s.."|cffff9933Only a part of "..owner:GetName().."|r\n";
+	end
 	return s;
 end
 
@@ -325,7 +338,7 @@ local function UpdateInfo()
 		txt = txt.."|cffaaaaaaNo named frame under the cursor.|r\n";
 		hl:Hide();
 	end
-	txt = txt.."\n|cff99ccffWheel|r cycle   |cff99ccffShift-wheel|r parent / child\n|cff99ccffClick|r pick   |cff99ccffRight-click / Esc|r cancel";
+	txt = txt.."\n|cff99ccffWheel|r cycle   |cff99ccffShift-wheel|r parent / child\n|cff99ccffClick|r pick   |cff99ccffRight-click / Esc|r cancel\n|cff99ccffHold Alt|r single parts (border, bars)";
 	if( not picker.callback ) then
 		txt = txt.."\n|cff99ccffCtrl-click|r hide frame   |cff99ccffShift-click|r add to list only";
 	end
@@ -346,7 +359,7 @@ end
 local function Rescan()
 	local keep = picker.candidates[ picker.index ];
 	local oldTop = picker.candidates[1];
-	picker.candidates = MoveAnything_FramesUnderCursor();
+	picker.candidates = MoveAnything_FramesUnderCursor( picker.parts );
 	picker.index = 1;
 	-- a frame picked with the wheel stays selected only while the cursor is over the same thing;
 	-- otherwise a large frame behind everything would stay selected wherever the cursor goes
@@ -364,8 +377,10 @@ picker:SetScript( "OnUpdate", function()
 	if( this.elapsed < 0.05 ) then return; end
 	this.elapsed = 0;
 	local cx, cy = MoveAnything_CursorUI();
-	if( not this.lastX or math.abs( cx - this.lastX ) > 1 or math.abs( cy - this.lastY ) > 1 ) then
+	local parts = IsAltKeyDown() and true or false;
+	if( not this.lastX or parts ~= this.parts or math.abs( cx - this.lastX ) > 1 or math.abs( cy - this.lastY ) > 1 ) then
 		this.lastX, this.lastY = cx, cy;
+		this.parts = parts;
 		Rescan();
 		UpdateInfo();
 	end
@@ -415,6 +430,7 @@ picker:SetScript( "OnClick", function()
 		MoveAnything_AddFrameToMovableList( name );
 		MoveAnything_HideFrame( f );
 		MoveAnything_Print( "Hidden "..name..". Untick 'Hide' in /move to bring it back." );
+		MoveAnything_NotePart( name, "hide" );
 		if( MoveAnything_UpdateUI ) then MoveAnything_UpdateUI(); end
 	elseif( shift ) then
 		MoveAnything_AddFrameToMovableList( name );
@@ -438,6 +454,7 @@ function MoveAnything_StartPicker( callback, prompt )
 	picker.index = 1;
 	picker.parentDepth = 0;
 	picker.lastX = nil;
+	picker.parts = false;
 	picker.elapsed = 1;
 	extraRoots = nil; -- found again on the first scan
 	hl.flashUntil = nil;
