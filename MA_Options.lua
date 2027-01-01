@@ -262,7 +262,7 @@ for i = 1, MENU_ITEMS do
 end
 
 -- Textures\PointArrows.tga: a 4 x 4 atlas of 64 px cells; the first nine are the points in
--- MoveAnything_PointGrid order (built by tools\make_point_arrows.py). White, so they can be tinted.
+-- MoveAnything_PointGrid order. White, so they can be tinted.
 local ARROWS = "Interface\\AddOns\\MoveAnything\\Textures\\PointArrows";
 function MoveAnything_SetPointIcon( tex, index )
 	local col = math.mod( index - 1, 4 );

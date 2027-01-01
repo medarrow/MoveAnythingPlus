@@ -2,10 +2,11 @@
 
 All notable changes to MoveAnything+ (MoveAnythingPlus).
 
-## [Unreleased]
+## [2.1.4] - 2027-01-01
 
 ### Fixed
-- **Error on login when pfQuest is enabled without pfUI** (`MA_Skin.lua: attempt to call field 'SkinCloseButton' (a nil value)`). pfQuest provides a partial `pfUI.api` marked `emulated`, which passed the old check. The skin is now skipped for emulated APIs and for any API missing a function it needs, before any frame is changed.
+- **Error on login when pfQuest is enabled without pfUI** (`MA_Skin.lua: attempt to call field 'SkinCloseButton' (a nil value)`). pfQuest provides a partial `pfUI.api` marked `emulated`, which passed the old check. The skin is now skipped for emulated APIs and for any API missing a function it needs, before any frame is changed. Thanks to OEVG96.
+
 ## [2.1.3] - 2026-12-27
 
 ### Fixed
@@ -32,7 +33,7 @@ All notable changes to MoveAnything+ (MoveAnythingPlus).
 
 ### Changed
 - The anchor point grid shows arrows instead of the letters TL, T, TR... Eight arrows point to the corners and edges, with a ring for the center. The current point is green, the others gold.
-- The icons come from one texture atlas, `Textures/PointArrows.tga`, built by `tools/make_point_arrows.py`.
+- The icons come from one texture atlas, `Textures/PointArrows.tga`.
 
 ## [2.1.0] - 2026-12-16
 
@@ -47,9 +48,6 @@ All notable changes to MoveAnything+ (MoveAnythingPlus).
 ### Fixed
 - **Frames jumped when their mover was turned off** if they were anchored by any point other than BOTTOMLEFT (for example `DistanceDisplayFrame`, centered with a TOP anchor). The offsets were worked out with `UIParent:GetWidth()` / `GetHeight()`, which on 1.12 report the scale-1 size (1365 x 768 on a 1920 x 1080 screen), so the position saved for TOP, CENTER, RIGHT, ... anchors was wrong. They are now measured from the frames' actual edges. Re-center or re-place frames that moved because of this.
 - A frame hidden while its window was closed (its parent hidden) never came back when it was unhidden.
-
-### Added
-- `tests/TestHarness_MoveAnything.lua`: 26 in-game tests for the TestHarness addon (not part of the package).
 
 ## [2.0.5] - 2026-11-27
 
@@ -122,7 +120,6 @@ A major upgrade. Existing layouts, the `MoveAnything` folder name, saved variabl
 - New key bindings: Frame finder, Toggle options, Toggle grid, Undo, Stop moving all.
 - New slash aliases `/ma` and `/moveanything`. New commands: `anchor`, `autoanchor`, `parent`, `scale`, `alpha`, `strata`, `hide`, `show`, `reset`, `coords`, `tooltips`, `refresh` and `help`.
 - More predefined frames: chat link tooltip, chat edit box, crafting, quest and gossip dialogs, trainer, open mail, dressing room, game menu, GM help, and the inspector itself.
-- `package.ps1` builds a release zip.
 
 ### Changed
 - Positions are now stored as real anchors (point, relative point, relative frame and offsets) instead of always bottom-left. Old saved positions are read as before.
